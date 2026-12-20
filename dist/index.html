@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#101416">
+<title>Iron Earth — Normandy 1944</title>
+<link rel="preload" href="assets/anton.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/allies.webp" as="image">
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23171c1c'/%3E%3Cpath fill='%23edbd5d' d='M16 3l3 9 10 .2-8 6 3 10-8-6-8 6 3-10-8-6L13 12Z'/%3E%3C/svg%3E">
+</head>
+<body>
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
+ <symbol id="keyboard" viewBox="0 0 24 24"><rect x="1" y="5" width="22" height="14" rx="1.5"/><path d="M4 9h2m2 0h2m2 0h2m2 0h2m-14 3h2m2 0h2m2 0h2m2 0h3M7 15h10"/></symbol>
+ <symbol id="volume" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M2 9H6L12 4V20L6 15H2Z"/><path d="M15 8Q19 12 15 16M18 5Q25 12 18 19"/></symbol>
+ <symbol id="muted" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M2 9H6L12 4V20L6 15H2Z"/><path d="M16 9L22 15M22 9L16 15"/></symbol>
+ <symbol id="expand" viewBox="0 0 24 24"><path d="M3 10V4H9M15 4H21V10M21 14V20H15M9 20H3V14"/></symbol>
+ <symbol id="contract" viewBox="0 0 24 24"><path d="M9 3V9H3M21 9H15V3M15 21V15H21M3 15H9V21"/></symbol>
+ <symbol id="pin" viewBox="0 0 24 24"><path d="M20 10Q20 15 12 22Q4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.7"/></symbol>
+ <symbol id="close" viewBox="0 0 24 24"><path d="M5 5L19 19 M5 19L19 5"/></symbol>
+ <symbol id="check" viewBox="0 0 24 24"><path d="M4 12L10 18L21 5" stroke-width="3.5"/></symbol>
+ <symbol id="rifle" viewBox="0 0 32 32"><path d="M3 14L16 6L29 14V20L16 12L3 20ZM3 23L16 15L29 23V28L16 20L3 28Z" fill="currentColor" stroke="none"/></symbol>
+ <symbol id="assault" viewBox="0 0 32 32"><g stroke="none" fill="currentColor" transform="rotate(30 16 16)"><path id="round" d="M6 26h5v2H6zM6 24V11L7 9Q7 5 8.5 3Q10 5 10 9L11 11V24Z"/><use href="#round" x="7.5"/><use href="#round" x="15"/></g></symbol>
+ <symbol id="support" viewBox="0 0 32 32"><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M1 10H31V26H1ZM4 13H28V23H4ZM1 6H31V9H1ZM8 11H11V25H8ZM21 11H24V25H21ZM10 2H22V5H19V4H13V5H10Z"/><path d="M14 18h4"/></symbol>
+ <symbol id="scope" viewBox="0 0 32 32"><g stroke-width="2.5"><circle cx="16" cy="16" r="10.8"/><path d="M1 16H11M21 16H31M16 1V11M16 21V31"/></g><circle cx="16" cy="16" r="1" fill="currentColor"/></symbol>
+ <symbol id="engineer" viewBox="0 0 32 32"><g stroke="none" fill-rule="evenodd" fill="currentColor"><path d="M2 5L5 2L11 8L10 11L24 25L27 24L31 29L29 31L24 27L25 25L9 12L6 12ZM3 6L7 10L8 9L4 5Z"/><path transform="rotate(45 16 16)" d="M10 1H22V6L18 10V20H23V26Q21 30 16 32Q11 30 9 26V20H14V10L10 6ZM13 3V5L16 8L19 5V3Z"/></g></symbol>
+ <symbol id="dig" viewBox="0 0 32 32"><path fill-rule="evenodd" fill="currentColor" stroke="none" transform="rotate(38 16 16)" d="M10 1H22V6L18 10V20H23V26Q21 30 16 32Q11 30 9 26V20H14V10L10 6ZM13 3V5L16 8L19 5V3Z"/></symbol>
+</defs></svg>
+<main id="menu" aria-label="Iron Earth deployment">
+  <div class="backdrop allies"></div><div class="backdrop axis"></div><div class="shade"></div>
+  <canvas id="embers" aria-hidden="true"></canvas>
+  <div class="tools">
+    <button id="controls" aria-label="Controls and settings" title="Controls and settings"><svg><use href="#keyboard"/></svg><span>Controls</span></button>
+    <button id="sound" aria-label="Mute" title="Mute (M)"><svg><use href="#volume"/></svg></button>
+    <button id="fullscreen" aria-label="Full screen" title="Full screen (F)"><svg><use href="#expand"/></svg></button>
+  </div>
+  <div class="panel">
+    <header>
+      <h1 aria-label="Iron Earth"><canvas id="title" width="1600" height="325">IRON EARTH</canvas></h1>
+      <div class="subtitle"><i></i><span>Normandy</span><b>★</b><span>1944</span><i></i></div>
+    </header>
+    <section>
+      <h2>Select faction</h2>
+      <div class="factions" role="group" aria-label="Select faction">
+        <button data-side="0" aria-pressed="true"><canvas width="540" height="186"></canvas><span>Allies</span><i><svg><use href="#check"/></svg></i></button>
+        <button data-side="1" aria-pressed="false"><canvas width="540" height="186"></canvas><span>Axis</span><i><svg><use href="#check"/></svg></i></button>
+      </div>
+    </section>
+    <section>
+      <h2>Select role</h2>
+      <div id="roles" role="group" aria-label="Select role"></div>
+      <div class="kit"><svg viewBox="0 0 38 25"><path d="M1 2H4V1H7V2H32V0H34V2H37V8H29L27 10H19Q18 16 12 15H9L7 23H0L4 10L0 8Z M11 10L10 14H14L17 10Z"/></svg><span id="pistolName"></span><i></i><svg viewBox="0 0 38 25" class="stickBomb"><path transform="rotate(38 17 13)" d="M11 0h14v10h-5v14h-4V10h-5Z"/></svg><svg viewBox="0 0 38 25" class="fragBomb"><path d="M12 2h10v4l5 5v8l-5 5H11l-4-5v-8l5-5Z M21 2l5-2 5 11-2 1-5-9Z"/></svg><span id="grenadeName"></span></div>
+    </section>
+    <button class="primary" id="deploy"><span>Deploy</span></button>
+  </div>
+  <aside class="location">
+    <div><svg><use href="#pin"/></svg>Sainte-Mère-Église</div>
+    <p>Capture the flag <b>/</b> 8 vs 8</p>
+  </aside>
+</main>
+<div id="game" hidden>
+  <canvas id="world" tabindex="-1" aria-label="First-person battlefield"></canvas>
+  <canvas id="hud" aria-hidden="true"></canvas>
+  <div id="loading" class="overlay" hidden><div class="kicker">Deploying to Sainte-Mère-Église…</div></div>
+  <div id="touch" hidden>
+    <div id="stick"><i></i></div>
+    <button data-act="sidearm">Pistol</button><button data-act="grenade">Frag</button>
+    <button data-act="jump">Jump</button><button data-act="swap">Tool</button><button data-act="reload">Reload</button>
+    <button data-act="aim">Aim</button><button data-act="fire">Fire</button><button data-act="pause" aria-label="Pause">Ⅱ</button>
+  </div>
+  <div id="scores" class="overlay" hidden><section class="dialog wide" id="board"></section></div>
+  <div id="pause" class="overlay" hidden><section class="dialog small">
+    <div class="kicker" id="pauseLabel">Iron Earth</div><h3>Match paused</h3>
+    <button id="resume" class="primary">Resume</button>
+    <button id="controls2" class="secondary">Controls &amp; settings</button>
+    <button id="leave" class="secondary">Leave match</button>
+  </section></div>
+  <div id="result" class="overlay" hidden><section class="dialog wide">
+    <div class="kicker">After action report</div><h3 id="victory"></h3>
+    <div id="results"></div><div class="actions"><button id="restart" class="primary">Play again</button><button id="return" class="secondary">Change loadout</button></div>
+  </section></div>
+</div>
+<div id="book" class="overlay" role="dialog" aria-modal="true" aria-labelledby="guideTitle" hidden>
+  <section class="dialog">
+    <button class="close" title="Close" aria-label="Close"><svg><use href="#close"/></svg></button>
+    <div class="kicker">Field manual</div><h3 id="guideTitle">Controls</h3>
+    <p><strong>Capture the flag</strong> · Take the red flag and bring it to your blue base while your own flag is home. Touch your dropped flag to return it. First to <strong>3 captures</strong> wins, or lead after 12 minutes. A tie goes to sudden death.</p>
+    <div class="keys">
+      <div><kbd>W A S D</kbd> Move</div><div><kbd>Mouse</kbd> Look</div>
+      <div><kbd>Shift</kbd> Sprint</div><div><kbd>C</kbd> Crouch</div>
+      <div><kbd>Space</kbd> Jump / climb</div><div><kbd>R</kbd> Reload</div>
+      <div><kbd>Left click</kbd> Fire / dig</div><div><kbd>Right click</kbd> Aim / build</div>
+      <div><kbd>1</kbd> Primary weapon</div><div><kbd>2</kbd> Entrenching tool</div>
+      <div><kbd>3</kbd> Sidearm</div><div><kbd>G</kbd> Hold to aim frag</div>
+      <div><kbd>Q</kbd> Toggle shovel</div><div><kbd>Tab</kbd> Map &amp; scores</div>
+      <div><kbd>M</kbd> Mute sound</div><div><kbd>Esc / P</kbd> Pause</div>
+      <div><kbd>Arrows</kbd> Look</div><div><kbd>V</kbd> Frame rate</div>
+    </div>
+    <p id="tip">Release G to throw. The fuse starts on release. Your grenades can hurt you. Blue marks friendlies. Dig trenches and use the soil for cover outside the camps and flag posts. Engineers dig faster. Return to camp for ammunition when low.</p>
+    <div id="mobileTip">Drag on the right to look. Use the left stick to move. Tap Tool for the shovel. Hold Frag to aim and release to throw.</div>
+    <label>Look sensitivity <input id="sensitivity" type="range" min="20" max="220" value="100"><output id="sensOut">100%</output></label>
+    <label>Sound volume <input id="level" type="range" min="0" max="100" value="65"><output id="levelOut">65%</output></label>
+  </section>
+</div>
+<div id="toast" role="status" hidden></div>
+<script type="module" src="main.js"></script>
+</body>
+</html>

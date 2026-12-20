@@ -1,0 +1,13 @@
+{
+  "name": "iron-earth",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "assemblyscript": "0.28.8"
+  },
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "test": "node src/test.mjs",
+    "raster": "asc src/raster.ts --runtime stub -O3 --noAssert -o dist/raster.wasm"
+  }
+}
