@@ -15,7 +15,7 @@ function fire(m,a,b,d){
   }
   if(a.frag&&d>10&&d<22&&m.time-a.spawned>7&&r()<.064&&!m.shells.some(q=>dist(q,b)<10)){
     a.frag=false;a.cool=1.65
-    m.shells.push(launch(m,a,b));m.emit('toss',a)
+    m.shells.push(launch(m,a,b));m.emit({type:'toss',actorId:a.id})
     return
   }
   a.rounds--
@@ -25,7 +25,7 @@ function fire(m,a,b,d){
   const accuracy=(b.human?.205:.325)*(rapid?.69:1)*clamp(1.25-d*.021,.47,1)*(b.crouch?.68:1)*(a.moving>2.5?.77:1)
   const hit=r()<accuracy*(b.human?1:b.moving>4.9?.48:b.moving>3?.83:1)
   const shot={x:b.x+(hit?0:(r()-.5)*4),y:b.y+(b.crouch?.78:1.23)+(hit?0:(r()-.5)*3),z:b.z+(hit?0:(r()-.5)*4)}
-  m.emit('shot',a,shot)
+  m.emit({type:'shot',actorId:a.id,impact:shot})
   if(hit)m.damage(b,a,b.human?10+r()*6:rapid||a.pistol?17+r()*8:25+r()*12,false,a.pistol?5:a.role)
 }
 export function botTick(m,a,dt){

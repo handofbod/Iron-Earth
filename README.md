@@ -1,6 +1,6 @@
 # Iron Earth • Normandy 1944
 
-A single-player browser FPS set in a fictionalised Normandy village. Each 8 vs 8 match has one player, seven friendly bots and eight opposing bots.
+A browser FPS set in a fictionalised Normandy village. Offline deployment still starts an 8 vs 8 match with one player, seven friendly bots and eight opposing bots. The v0.3 simulation also supports multiple independent human slots in a local process. The second slot is currently exercised by tests. There is no network server or online lobby yet.
 
 ## Capture the flag
 
@@ -30,9 +30,10 @@ The soil surface is mutable from three metres below the field to three above it.
 
 ## Source
 
-Serve the static files in `dist/` over HTTP or HTTPS. There are no external runtime dependencies. Use `node src/test.mjs` to check match logic, geometry and software rendering. Only changes to `src/raster.ts` require compilation. Run `npm ci` and then `npm run raster` to regenerate `dist/raster.wasm`.
+Serve the static files in `dist/` over HTTP or HTTPS. There are no external runtime dependencies. Use `npm test` to check offline and multi-human match logic, geometry and software rendering. Only changes to `src/raster.ts` require compilation. Run `npm ci` and then `npm run raster` to regenerate `dist/raster.wasm`.
 
-- `match.js`, `field.js`, `flags.js`, `squad.js` and `ordnance.js` contain combat, navigation, bot behaviour, spawning, objective rules and grenade physics.
+- `match.js` owns the roster, shared world, damage, spawning and simulation clock. `player.js` owns each human's controls, equipment, soil and combat feedback.
+- `field.js`, `flags.js`, `squad.js` and `ordnance.js` contain collision and navigation, objective rules, bot behaviour and grenade physics.
 - `scenery.js`, `mesh.js`, `models.js` and `scene.js` build the world and animate the models. `lighting.js` shades static meshes and generates the ground shadow map when terrain changes.
 - `graphics.js` handles WebGL 2 and dynamic light sources. `raster.js` also supports the WebAssembly fallback. Both use the same meshes, camera, scene lighting and shadow atlas.
 - `battle.js` handles input, audio events and the game loop. `hud.js` draws markers, maps, effects and scores.
@@ -56,7 +57,33 @@ Run the regression suite from the same folder:
 npm test
 ```
 
-The offline v0.2 regression reference is Git commit `206d1a7`. To compare performance on the same machine, run `node scripts/benchmark.mjs` several times with other heavy workloads closed. It reports median, 95th and 99th percentile milliseconds for seeded 60 Hz simulation ticks with 15 bots, terrain shadow calculation and an uncached 800 × 480 static WASM frame. The engineer alternates digging and filling in the second scenario. These measurements exclude browser compositing and WebGL. To check interactive performance, deploy with `npm run dev`, press V and compare the same renderer, resolution, location and terrain activity.
+### Local simulation API
+
+`singlePlayer(team, role, emit, seed)` returns the offline player controller. Its `p` is the soldier in the world and its `match` is the shared simulation. To run two controllers in Node, use the same simulation directly.
+
+```js
+import {Match} from './dist/match.js'
+
+const match = new Match({
+  seed: 452,
+  humans: [{team: 0, slot: 0, role: 4}, {team: 1, slot: 0, role: 0}]
+})
+match.tick(1 / 60, {
+  0: {forward: 1, sprint: true},
+  8: {rightward: -1, crouch: true, equip: 1}
+})
+```
+
+- Each team has slots 0–7. The stable soldier ID is `team * 8 + slot`. Unassigned slots run bot AI. Use `match.players.get(id)` for the human controller and `match.pawns[id]` for its soldier.
+- Pass one frame of inputs keyed by ID to each tick. Missing input means neutral controls. Send held movement, stance, fire and aim (`right`) each tick. Send look deltas (`turnX`, `turnY`), `tap`, `altTap`, `equip`, `reload`, `prime` and `release` only on the relevant tick. Equipment indices 0, 1 and 2 select primary, pistol and shovel.
+- The simulation resolves actions in soldier ID order. Each action sees earlier edits and damage from the same tick. The optional `emit(event)` callback receives shared events such as shots and flag changes. Events with a `recipientId` belong only to that player.
+- Run `node src/players.mjs` for the local two-controller checks, including a complete seeded 60 Hz round with 14 bots. Both human slots receive scripted inputs.
+
+### Regression reference and performance
+
+The offline v0.2 reference is Git commit `206d1a7`. Commit `4be77b9` adds tests and the benchmark to that version. To compare performance on the same machine, run `node scripts/benchmark.mjs` at each revision with other heavy workloads closed. The current branch also provides `npm run benchmark`.
+
+The benchmark reports median, 95th and 99th percentile milliseconds for seeded 60 Hz simulation ticks with 15 bots, terrain shadow calculation and an uncached 800 × 480 static WASM frame. The engineer alternates digging and filling in the second scenario. These measurements exclude browser compositing and WebGL. To check interactive performance, deploy with `npm run dev`, press V and compare the same renderer, resolution, location and terrain activity.
 
 For rasterizer changes only, run `npm ci` followed by `npm run raster` (requires access to the npm registry).
 

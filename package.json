@@ -7,7 +7,8 @@
   },
   "scripts": {
     "dev": "node scripts/dev.mjs",
-    "test": "node src/test.mjs",
+    "test": "node src/test.mjs && node src/players.mjs",
+    "benchmark": "node scripts/benchmark.mjs",
     "raster": "asc src/raster.ts --runtime stub -O3 --noAssert -o dist/raster.wasm"
   }
 }

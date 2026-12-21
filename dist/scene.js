@@ -38,7 +38,7 @@ export class Scene{
    const r=this.r
    r.ptr=this.base
    if(!this.objects){
-     const src=lightScene(scenery(m.map).finish(),m.map)
+     const src=lightScene(scenery(m.match.map).finish(),m.match.map)
      this.objects=partition(src,r)
      this.objectsEnd=r.ptr
    }else r.ptr=this.objectsEnd
@@ -49,7 +49,7 @@ export class Scene{
    })
    this.held=r.mesh(grenade(m.side,true));this.tool=r.mesh(shovel(m.side))
    this.groundBegin=r.ptr;this.version=-1;this.cache=null;this.chunks=new Map();this.savedSoil=null
-   this.ground(m)
+   this.ground(m.match)
  }
  ground(m){
    const r=this.r
@@ -58,12 +58,14 @@ export class Scene{
    const changed=new Set(),map=m.map
    const flag=(x,z)=>changed.add((x>>3)*32+(z>>3))
    if(this.savedSoil){
-     for(let i=0;i<W*D;i++)if(this.savedSoil[i]!==map.soil[i]){
+     // Digging and refilling in one frame also changes the ground texture and foliage.
+     for(let i=0;i<W*D;i++)if(this.savedSoil[i]!==map.soil[i]||this.savedAltered[i]!==map.altered[i]){
        const x=i%W,z=Math.floor(i/W)
        flag(x,z);flag(x+1,z);flag(x-1,z);flag(x,z-1);flag(x,z+1)
      }
    }
    this.savedSoil=map.soil.slice()
+   this.savedAltered=map.altered.slice()
    this.earth=[];this.details=[]
    for(let x=0;x<W;x+=8)for(let z=0;z<D;z+=8){
      const key=(x>>3)*32+(z>>3)
@@ -78,8 +80,8 @@ export class Scene{
    this.version=m.map.version
  }
  render(m){
-   const r=this.r,p=m.p
-   if(m.map.version!==this.version)this.ground(m)
+   const r=this.r,{p,match}=m
+   if(match.map.version!==this.version)this.ground(match)
    r.begin(m)
    const c=r.cam
    const drawCells=(cells,far)=>{
@@ -94,35 +96,36 @@ export class Scene{
      }
    }
    const prev=this.cache
-   const same=!r.r.hardware&&prev&&prev.w===r.w&&prev.h===r.h&&prev.version===m.map.version&&prev.x===c.x&&Math.abs(prev.y-c.y)<.00032&&prev.z===c.z&&Math.abs(prev.yaw-c.yaw)<.00006&&Math.abs(prev.pitch-c.pitch)<.00006&&Math.abs(prev.f-c.f)<.1
+   const same=!r.r.hardware&&prev&&prev.w===r.w&&prev.h===r.h&&prev.version===match.map.version&&prev.x===c.x&&Math.abs(prev.y-c.y)<.00032&&prev.z===c.z&&Math.abs(prev.yaw-c.yaw)<.00006&&Math.abs(prev.pitch-c.pitch)<.00006&&Math.abs(prev.f-c.f)<.1
    if(same)r.r.cache(0)
    else{
      const range=r.r.hardware?132:m.aim>.5?110:74
      drawCells(this.earth,range);drawCells(this.objects,range);drawCells(this.details,m.aim>.6?47:r.r.hardware?30:17)
      if(!r.r.hardware){
-       this.cache={...c,w:r.w,h:r.h,version:m.map.version}
+       this.cache={...c,w:r.w,h:r.h,version:match.map.version}
        r.r.cache(1)
      }
    }
-   for(const f of m.flags){
+   for(const f of match.flags){
      const b=bases[f.team]
      r.draw(this.stand,b.x,0,b.z)
      if(f.carrier===p)continue
-     const above=f.home?4.7:2.25,y=f.carrier?f.carrier.y+1:m.map.surface[cell(f.x,f.z)]
+     const above=f.home?4.7:2.25,y=f.carrier?f.carrier.y+1:match.map.surface[cell(f.x,f.z)]
      r.draw(f.home?this.post:this.short,f.x,y,f.z)
-     r.draw(this.flags[f.team][Math.floor(m.time*11)%6],f.x,y+above,f.z,.2*Math.sin(m.time*3)+.32)
+     r.draw(this.flags[f.team][Math.floor(match.time*11)%6],f.x,y+above,f.z,.2*Math.sin(match.time*3)+.32)
    }
-   for(const q of m.shells)r.draw(this.frags[q.owner.team],q.x,q.y,q.z,q.life*4,q.rest?1.5:q.life*12)
-   for(const a of m.bots){
+   for(const q of match.shells)r.draw(this.frags[q.owner.team],q.x,q.y,q.z,q.life*4,q.rest?1.5:q.life*12)
+   for(const a of match.pawns){
+     if(a===p)continue
      const dead=a.hp<=0
      if(dead&&a.spawnIn-a.dead>2.15)continue
      const k=r.project(a.x,a.y+1,a.z)
      if(!k||k.x< -k.s*1.2||k.x>r.w+k.s*1.2)continue
      const model=this.person[a.team*5+a.role]
-     const stride=dead?0:Math.min(1,a.moving*.35)
+     const stride=dead?0:Math.min(1,a.moving*(a.human?1:.35))
      const phase=Math.sin(a.step),yaw=a.yaw
      const fall=dead?Math.min(1,(a.spawnIn-a.dead)*3.6):0
-     const roll=fall*1.53,cy=a.y+.018*Math.abs(phase)*stride+fall*.18
+     const roll=fall*1.53,cy=a.y-(a.crouch&&!dead?.6:0)+.018*Math.abs(phase)*stride+fall*.18
      r.illuminate(a.x,a.z,a.flash>0?.6:0)
      r.draw(this.blob,a.x,a.y+.003,a.z,yaw)
      r.draw(model.body,a.x,cy,a.z,yaw,roll)
@@ -162,7 +165,7 @@ export class Scene{
    const angle=(side?-.18:-.165)*(1-aim)-reload*(top?.36:.65)-lift*.135
    const pitch=(side?.03:.065)*(1-aim)+m.kick*(side?.13:.054)+reload*(top?-.12:.18)-lift*.083
    const x=(side?.179:.221)*(1-aim)+sway+.068*reload-.048*lift
-   const y=(side?-.191+aim*.096:-.209+aim*.121)+bob+.002*Math.sin(m.time*2.3)*(1-aim)-dip-(m.running?.051:0)+m.kick*.014+reload*(top?.017:.145)+lift*.058
+   const y=(side?-.191+aim*.096:-.209+aim*.121)+bob+.002*Math.sin(m.match.time*2.3)*(1-aim)-dip-(m.running?.051:0)+m.kick*.014+reload*(top?.017:.145)+lift*.058
    const z=(side?-.422-aim*.047:-.284-.069*aim)+m.kick*.038-reload*(side?.108:.235)-lift*.075
    const sn=Math.sin(angle),cs=Math.cos(angle),sp=Math.sin(pitch),cp=Math.cos(pitch)
    function part(mesh,dx=0,dy=0,dz=0,roll=0){

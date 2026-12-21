@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import {Match} from '../dist/match.js'
+import {singlePlayer} from '../dist/match.js'
 import {lightScene,sunlight} from '../dist/lighting.js'
 import {drop,flagsTick,GOAL,RETURN,LIMIT} from '../dist/flags.js'
 import {ordnance,advance,launch} from '../dist/ordnance.js'
@@ -9,29 +9,31 @@ import {cell,pathTo,visible,makeField,W,D,bases,inSpawn,protectedCell} from '../
 import {scenery,terrain,verge} from '../dist/scenery.js'
 import {soldier,weapon,shovel,pistol,grenade,standardMesh} from '../dist/models.js'
 function step(m,n=1,input={}){
-  for(let i=0;i<n;i++)m.tick(1/60,input)
+  const inputs={[m.p.id]:input}
+  for(let i=0;i<n;i++)m.match.tick(1/60,inputs)
 }
 assert.equal(W,96);assert.equal(D,152)
 function lane(m){
   Object.assign(m.p,{x:48.5,z:36.5,y:0,yaw:0,pitch:-.058,guard:0})
   m.eye=1.61
-  for(const a of m.bots)Object.assign(a,{hp:0,dead:100,spawnIn:100})
+  for(const a of m.match.bots)Object.assign(a,{hp:0,dead:100,spawnIn:100})
 }
 for(let s=0;s<2;s++){
- const m=new Match(s,0,()=>{},974)
+ const m=singlePlayer(s,0,()=>{},974)
+ const {match}=m
  const cells=new Set()
  for(let i=0;i<120;i++){
-   const a=m.p;m.spawn(a)
+   const a=m.p;match.spawn(a)
    assert.ok(inSpawn(s,a.x,a.z));assert.ok(a.guard>0)
-   assert.equal(m.map.surface[cell(a.x,a.z)],0)
+   assert.equal(match.map.surface[cell(a.x,a.z)],0)
    cells.add(cell(a.x,a.z))
-   for(const b of m.bots){
+   for(const b of match.bots){
      assert.ok(inSpawn(b.team,b.x,b.z))
      assert.ok(Math.hypot(a.x-b.x,a.z-b.z)>=2)
    }
  }
  assert.ok(cells.size>55)
- assert.equal(m.damage(m.p,m.bots.find(a=>a.team!==s),100),false)
+ assert.equal(match.damage(m.p,match.bots.find(a=>a.team!==s),100),false)
  assert.ok(protectedCell(bases[s].x,bases[s].z))
  m.p.pitch=-1.54
  assert.ok(!m.toolTarget().canDig)
@@ -42,7 +44,7 @@ for(const [input,distance] of [
   [{},2.275],[{rightward:1},2.275],[{sprint:true},3.5],
   [{crouch:true},.925],[{right:true},1.175],[{jump:true},2.275]
 ]){
-  const m=new Match(0,0,()=>{},123)
+  const m=singlePlayer(0,0,()=>{},123)
   lane(m)
   step(m,30,{forward:1,...input})
   assert.ok(Math.abs(Math.hypot(m.p.x-48.5,m.p.z-36.5)-distance)<1e-8)
@@ -53,8 +55,8 @@ for(const [input,distance] of [
 const cadence=[[15,6,7,56,11],[39,7,5,54,16]]
 for(let side=0;side<2;side++)for(let role=0;role<5;role++){
   const shots=[]
-  const m=new Match(side,role,(kind,a)=>{
-    if(kind==='shot'&&a===m.p)shots.push(Math.round(m.time*60))
+  const m=singlePlayer(side,role,({type,actorId})=>{
+    if(type==='shot'&&actorId===m.p.id)shots.push(Math.round(m.match.time*60))
   },123)
   lane(m)
   step(m,120,{fire:true,tap:!m.gun.auto})
@@ -64,12 +66,13 @@ for(let side=0;side<2;side++)for(let role=0;role<5;role++){
 }
 console.log('Movement, jump and all ten primary weapon timings match v0.2 at 60 Hz')
 for(let s=0;s<2;s++)for(let role=0;role<5;role++){
-  const log=[],m=new Match(s,role,k=>log.push(k),3394)
-  assert.equal(m.bots.filter(a=>a.team===s).length,7)
-  assert.equal(m.bots.filter(a=>a.team!==s).length,8)
+  const log=[],m=singlePlayer(s,role,event=>log.push(event.type),3394)
+  const {match}=m
+  assert.equal(match.bots.filter(a=>a.team===s).length,7)
+  assert.equal(match.bots.filter(a=>a.team!==s).length,8)
   assert.equal(m.gun,weapons[s][role])
   assert.equal(m.soil,role===4?8:2)
-  const p=m.p,bot=m.bots.find(a=>a.team!==s)
+  const p=m.p,bot=match.bots.find(a=>a.team!==s)
   // Isolated firing lane.
   lane(m)
   Object.assign(bot,{x:48.5,z:30.5,y:0,hp:65,guard:0,cool:10})
@@ -80,7 +83,7 @@ for(let s=0;s<2;s++)for(let role=0;role<5;role++){
   assert.equal(bot.hp<=0,m.gun.damage>=65)
   if(bot.hp>0){bot.x=p.x;bot.z=30.5;p.cool=0;p.pitch=-.058;m.fire()}
   assert.equal(bot.hp,0)
-  assert.equal(m.scores[s],0)
+  assert.equal(match.scores[s],0)
   assert.equal(p.kills,1)
   assert.ok(m.cycle>0)
   m.reloadGun()
@@ -110,32 +113,33 @@ for(let s=0;s<2;s++)for(let role=0;role<5;role++){
 }
 console.log('All ten loadouts passed shooting, damage, team size, sidearm, bolt and reload tests')
 for(let side=0;side<2;side++){
- const m=new Match(side,4,()=>{},33)
+ const m=singlePlayer(side,4,()=>{},33)
+ const {match}=m
  const p=m.p;lane(m)
  m.switchTool(true);p.pitch=-.65;step(m,17)
  const q=m.toolTarget()
  assert.ok(q.canDig&&q.canBuild)
  const n=m.soil
  step(m,1,{tap:true})
- assert.equal(m.map.surface[q.i],-1);assert.equal(m.soil,n+1)
+ assert.equal(match.map.surface[q.i],-1);assert.equal(m.soil,n+1)
  // Aim through the opening at its far face. The nearer lip occludes the bottom.
  step(m,20)
  assert.equal(m.toolTarget().build,q.i)
- step(m,1,{altTap:true});assert.equal(m.map.surface[q.i],0);assert.equal(m.soil,n)
+ step(m,1,{altTap:true});assert.equal(match.map.surface[q.i],0);assert.equal(m.soil,n)
  p.pitch=-.65;step(m,20);step(m,1,{altTap:true})
- assert.equal(m.map.surface[q.i],1)
+ assert.equal(match.map.surface[q.i],1)
  p.pitch=-Math.atan(.61/Math.abs(q.z+.5-p.z));step(m,20)
  step(m,1,{altTap:true})
- assert.equal(m.map.surface[q.i],2)
+ assert.equal(match.map.surface[q.i],2)
  assert.equal(m.placed,3)
- const target=m.bots.find(a=>a.team!==side)
+ const target=match.bots.find(a=>a.team!==side)
  Object.assign(target,{x:p.x,z:p.z-6,y:0,hp:65,guard:0,cool:15})
  p.pitch=0
  assert.equal(m.sight().victim,null)
- assert.equal(visible(m.map,target,p),false)
- const path=pathTo(m.map,cell(target.x,target.z),cell(p.x,p.z))
+ assert.equal(visible(match.map,target,p),false)
+ const path=pathTo(match.map,cell(target.x,target.z),cell(p.x,p.z))
  assert.ok(path.length&&!path.includes(q.i))
- assert.ok(m.map.version===4)
+ assert.ok(match.map.version===4)
  p.pitch=-1.54
  step(m,20)
  assert.equal(m.toolTarget().canBuild,false)
@@ -146,61 +150,63 @@ for(let side=0;side<2;side++){
 }
 console.log('Excavation, filling, stacking, line of sight, routing, occupied cells and climbing passed')
 for(let s=0;s<2;s++){
- const m=new Match(s,0,()=>{},992);lane(m)
- const p=m.p,enemy=m.bots.find(b=>b.team!==s),ally=m.bots.find(b=>b.team===s)
+ const m=singlePlayer(s,0,()=>{},992);lane(m)
+ const {match}=m
+ const p=m.p,enemy=match.bots.find(b=>b.team!==s),ally=match.bots.find(b=>b.team===s)
  m.prime();step(m,25)
- assert.ok(m.priming&&m.grenades===2&&!m.shells.length)
+ assert.ok(m.priming&&m.grenades===2&&!match.shells.length)
  m.release();step(m,17)
- assert.equal(m.shells.length,1);assert.equal(m.grenades,1)
- step(m,199);assert.ok(m.blasts.length&&m.shells.length===0)
+ assert.equal(match.shells.length,1);assert.equal(m.grenades,1)
+ step(m,199);assert.ok(match.blasts.length&&match.shells.length===0)
  m.prime();m.release();step(m,215);m.prime()
  assert.equal(m.grenades,0);assert.equal(m.priming,false)
  for(const a of [ally,enemy])Object.assign(a,{hp:65,x:48.5,y:0,z:30.5,guard:0})
  const q={x:48.5,z:32.5,y:.1,owner:p,rest:true,life:.01}
- m.shells.push({...q});ordnance(m,.02)
- assert.equal(enemy.hp,0);assert.equal(ally.hp,65);assert.equal(m.feed[0].weapon,s?'M24':'Mk II')
- assert.equal(m.scores[s],0)
- m.map.surface[cell(48,31)]=2;enemy.hp=65
- m.shells.push({...q});ordnance(m,.02);assert.equal(enemy.hp,65)
- const live={...launch(m,p),z:32.1,y:.5}
- assert.ok(advance(m.map,live,1/60));assert.ok(live.vz>0)
+ match.shells.push({...q});ordnance(match,.02)
+ assert.equal(enemy.hp,0);assert.equal(ally.hp,65);assert.equal(match.feed[0].weapon,s?'M24':'Mk II')
+ assert.equal(match.scores[s],0)
+ match.map.surface[cell(48,31)]=2;enemy.hp=65
+ match.shells.push({...q});ordnance(match,.02);assert.equal(enemy.hp,65)
+ const live={...launch(match,p),z:32.1,y:.5}
+ assert.ok(advance(match.map,live,1/60));assert.ok(live.vz>0)
 }
 console.log('Grenade inventory, fuse, bounce, blast, cover and friendly protection passed')
 for(let s=0;s<2;s++){
- const m=new Match(s,0,()=>{},23)
- const p=m.p,rival=m.bots.find(b=>b.team!==s),ally=m.bots.find(b=>b.team===s)
- const target=m.flags[1-s],home=m.flags[s]
+ const m=singlePlayer(s,0,()=>{},23)
+ const {match}=m
+ const p=m.p,rival=match.bots.find(b=>b.team!==s),ally=match.bots.find(b=>b.team===s)
+ const target=match.flags[1-s],home=match.flags[s]
  const place=(a,b)=>Object.assign(a,{x:b.x,y:0,z:b.z,hp:65,guard:0})
- place(p,target);flagsTick(m);assert.equal(target.carrier,p)
+ place(p,target);flagsTick(match);assert.equal(target.carrier,p)
  place(p,{x:48.5,z:35.5})
- m.damage(p,rival,999)
+ match.damage(p,rival,999)
  assert.equal(target.carrier,null);assert.ok(!target.home);assert.equal(target.backAt,RETURN)
- assert.equal(m.scores[1-s],0)
- place(rival,target);flagsTick(m);assert.ok(target.home);assert.equal(rival.returns,1)
+ assert.equal(match.scores[1-s],0)
+ place(rival,target);flagsTick(match);assert.ok(target.home);assert.equal(rival.returns,1)
  step(m,210);assert.equal(p.hp,100);assert.ok(inSpawn(s,p.x,p.z))
- place(p,target);flagsTick(m);assert.equal(target.carrier,p)
- place(p,{x:48.5,z:34.5});drop(m,p);place(p,bases[s]);m.time+=RETURN+.1
- for(const b of m.bots)m.spawn(b)
- flagsTick(m);assert.ok(target.home)
- place(p,target);place(rival,home);flagsTick(m)
+ place(p,target);flagsTick(match);assert.equal(target.carrier,p)
+ place(p,{x:48.5,z:34.5});drop(match,p);place(p,bases[s]);match.time+=RETURN+.1
+ for(const b of match.bots)match.spawn(b)
+ flagsTick(match);assert.ok(target.home)
+ place(p,target);place(rival,home);flagsTick(match)
  assert.equal(home.carrier,rival);assert.equal(target.carrier,p)
- place(p,bases[s]);place(rival,{x:48.5,z:36.5});flagsTick(m)
- assert.equal(m.scores[s],0)
- drop(m,rival);place(ally,rival);place(rival,bases[1-s])
- flagsTick(m);assert.ok(home.home);assert.equal(p.captures,1);assert.equal(m.scores[s],1)
+ place(p,bases[s]);place(rival,{x:48.5,z:36.5});flagsTick(match)
+ assert.equal(match.scores[s],0)
+ drop(match,rival);place(ally,rival);place(rival,bases[1-s])
+ flagsTick(match);assert.ok(home.home);assert.equal(p.captures,1);assert.equal(match.scores[s],1)
  for(let i=1;i<GOAL;i++){
-   place(p,bases[1-s]);flagsTick(m);place(p,bases[s]);flagsTick(m)
+   place(p,bases[1-s]);flagsTick(match);place(p,bases[s]);flagsTick(match)
  }
- assert.ok(m.ended);assert.equal(m.scores[s],GOAL)
- const before=m.time;step(m,20);assert.equal(m.time,before)
- const over=new Match(s,0);over.time=LIMIT;flagsTick(over);assert.ok(over.overtime&&!over.ended)
- place(over.p,bases[1-s]);flagsTick(over);place(over.p,bases[s]);flagsTick(over)
+ assert.ok(match.ended);assert.equal(match.scores[s],GOAL)
+ const before=match.time;step(m,20);assert.equal(match.time,before)
+ const overtimePlayer=singlePlayer(s,0),over=overtimePlayer.match;over.time=LIMIT;flagsTick(over);assert.ok(over.overtime&&!over.ended)
+ place(overtimePlayer.p,bases[1-s]);flagsTick(over);place(overtimePlayer.p,bases[s]);flagsTick(over)
  assert.ok(over.ended&&over.scores[s]===1)
- const timed=new Match(s,0);timed.scores[s]=2;timed.time=LIMIT;flagsTick(timed);assert.ok(timed.ended&&!timed.overtime)
+ const timed=singlePlayer(s,0).match;timed.scores[s]=2;timed.time=LIMIT;flagsTick(timed);assert.ok(timed.ended&&!timed.overtime)
 }
 console.log('Flags passed pickup, death, returns, own flag rule, three captures, time and overtime')
 for(let s=0;s<2;s++){
- const m=new Match(s,0,()=>{},452+s)
+ const m=singlePlayer(s,0,()=>{},452+s).match
  for(let n=0;n<30*1050&&!m.ended;n++)m.tick(1/30)
  assert.ok(m.ended);assert.ok(m.scores.includes(GOAL))
  assert.equal(m.scores.reduce((a,b)=>a+b),m.pawns.reduce((a,b)=>a+b.captures,0))

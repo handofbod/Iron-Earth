@@ -1,4 +1,4 @@
-import {Match} from './match.js'
+import {singlePlayer} from './match.js'
 import {createRenderer} from './raster.js'
 import {Scene} from './scene.js'
 import {sound} from './sound.js'
@@ -21,7 +21,7 @@ export class Battle{
   $('touch').hidden=!this.touch
   const labels=$('touch').querySelectorAll('[data-act]')
   labels.forEach(b=>{if(b.dataset.act==='aim')b.textContent='Aim';if(b.dataset.act==='fire')b.textContent='Fire'})
-  this.m=new Match(side,role,(...args)=>this.effect(...args))
+  this.m=singlePlayer(side,role,event=>this.effect(event))
   this.capture()
   await this.ready
   this.hud.reset()
@@ -30,24 +30,27 @@ export class Battle{
   this.slow=0;this.mean=24
   $('loading').hidden=true;this.resume(true)
  }
- effect(event,a,b){
+ effect(message){
   const m=this.m,p=m.p
+  const {type:event,recipientId,actorId}=message
+  if(recipientId!==undefined&&recipientId!==p.id)return
   if(event==='shot'){
+    const a=m.match.pawns[actorId]
     const dx=a.x-p.x,dz=a.z-p.z,d=Math.hypot(dx,dz)
     sound.shot(a.pistol?5:a.role,d,(dx*Math.cos(p.yaw)+dz*Math.sin(p.yaw))/(d||1))
-    this.hud.shot(m,a,b)
-  }else if(event==='earth'){sound.dig(b);this.hud.debris(m,a,b)}
-  else if(event==='hit')sound.hit(a)
+    this.hud.shot(m,a,message.impact)
+  }else if(event==='earth'){sound.dig(message.build);this.hud.debris(m,message.cell,message.build)}
+  else if(event==='hit')sound.hit(message.lethal)
   else if(event==='wound')sound.hurt()
-  else if(event==='step')sound.step(a)
+  else if(event==='step')sound.step(message.running)
   else if(event==='ping')sound.ping()
-  else if(event==='flag')sound.signal(a)
+  else if(event==='flag')sound.signal(message.kind)
   else if(event==='reload'||event==='seat')sound.action()
   else if(event==='round'||event==='pin'||event==='returnBolt')sound.metal(event)
   else if(event==='bolt')sound.bolt(m.cycleTime)
-  else if(event==='toss'&&a.human)sound.throw()
+  else if(event==='toss'&&actorId===p.id)sound.throw()
   else if(event==='explosion'||event==='bounce'){
-    const x=a.x-p.x,z=a.z-p.z,d=Math.hypot(x,z),pan=(x*Math.cos(p.yaw)+z*Math.sin(p.yaw))/(d||1)
+    const x=message.x-p.x,z=message.z-p.z,d=Math.hypot(x,z),pan=(x*Math.cos(p.yaw)+z*Math.sin(p.yaw))/(d||1)
     if(event==='explosion')sound.blast(d,pan)
     else if(d<19)sound.bounce(d,pan)
   }
@@ -91,8 +94,8 @@ export class Battle{
  }
  end(){
    this.stop()
-   const m=this.m,won=m.scores[m.side]>m.scores[1-m.side]
-   $('result').hidden=false;$('victory').textContent=m.scores[0]===m.scores[1]?'Draw':won?'Victory':'Defeat'
+   const m=this.m,won=m.match.scores[m.side]>m.match.scores[1-m.side]
+   $('result').hidden=false;$('victory').textContent=m.match.scores[0]===m.match.scores[1]?'Draw':won?'Victory':'Defeat'
    $('results').innerHTML=board(m)+`<p style="margin-top:18px">${m.p.captures} captures &nbsp; / &nbsp; ${m.p.returns} returns &nbsp; / &nbsp; ${m.mined} blocks dug &nbsp; / &nbsp; ${m.placed} placed</p>`
    sound.end(won)
  }
@@ -108,9 +111,9 @@ export class Battle{
      right:this.right,fire:this.fire,tap:this.tap,altTap:this.altTap
    }
    m.turn(((k.ArrowRight?1:0)-(k.ArrowLeft?1:0))*dt*1.78,((k.ArrowDown?1:0)-(k.ArrowUp?1:0))*dt*1.39)
-   const n=Math.max(1,Math.ceil(dt*60))
+   const n=Math.max(1,Math.ceil(dt*60)),inputs={[m.p.id]:input}
    for(let i=0;i<n;i++){
-     m.tick(dt/n,input);input.tap=input.altTap=false
+     m.match.tick(dt/n,inputs);input.tap=input.altTap=false
    }
    if(this.touch){
      const sidearm=$('touch').querySelector('[data-act=sidearm]'),name=m.pistol&&!m.tool?'Primary':'Pistol'
@@ -127,7 +130,7 @@ export class Battle{
    this.scene.render(m);this.hud.render(m,this.touch,document.pointerLockElement===canvas)
    if(k.Tab)this.showBoard()
    if(this.info)this.hud.text((r.r.hardware?'WebGL':'Software')+'   '+Math.round(1000/this.mean)+' FPS   '+r.w+' × '+r.h,16,this.hud.h-116,14,'#fff','left','DM')
-   if(m.ended){this.end();return}
+   if(m.match.ended){this.end();return}
    this.mean=this.mean*.956+Math.min(elapsed,500)*.044
    if(this.mean>32&&r.res>.58&&++this.slow>17){r.res=Math.max(.58,r.res-.14);r.resize();this.slow=0}
    this.frame=requestAnimationFrame(t=>this.loop(t))

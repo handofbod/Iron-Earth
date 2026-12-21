@@ -1,6 +1,6 @@
 import {cell,clamp,inside,trace} from './field.js'
 export function launch(m,a,target=null){
-  const y=a.human?m.eye:a.y+1.49
+  const y=a.human?m.players.get(a.id).eye:a.y+1.49
   let yaw=a.yaw,pitch=clamp(a.pitch+.17,-1.24,1.35),speed=19
   if(target){
     yaw=Math.atan2(target.x-a.x,a.z-target.z)+(m.r()-.5)*.32
@@ -31,17 +31,17 @@ export function advance(map,q,dt){
 export function ordnance(m,dt){
   for(let n=m.shells.length-1;n>=0;n--){
     const q=m.shells[n]
-    if(advance(m.map,q,dt))m.emit('bounce',q)
+    if(advance(m.map,q,dt))m.emit({type:'bounce',actorId:q.owner.id,x:q.x,y:q.y,z:q.z})
     if(q.life>0)continue
     m.shells.splice(n,1)
-    m.blasts.push({x:q.x,y:q.y,z:q.z,time:m.time});m.emit('explosion',q)
+    m.blasts.push({x:q.x,y:q.y,z:q.z,time:m.time})
+    m.emit({type:'explosion',actorId:q.owner.id,x:q.x,y:q.y,z:q.z})
     for(const a of m.pawns){
       if(a.hp<=0||a.team===q.owner.team&&a!==q.owner)continue
       const dx=a.x-q.x,dy=a.y+.96-q.y,dz=a.z-q.z,d=Math.hypot(dx,dy,dz)
       if(d>8.4||trace(m.map,q.x,q.y+.14,q.z,dx,dy-.14,dz,.99))continue
       const power=(a.human&&a!==q.owner?59:147)*clamp((8.4-d)/6.9,0,1)
-      m.damage(a,q.owner,power,false,6)
-      if(a.human)m.source=Math.atan2(q.x-a.x,a.z-q.z)
+      m.damage(a,q.owner,power,false,6,q)
     }
   }
 }

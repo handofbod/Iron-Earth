@@ -121,7 +121,7 @@ export class Raster{
     this.cam={x:p.x,y:m.eye+bob,z:p.z,yaw:p.yaw,pitch,f:focal,s:Math.sin(p.yaw),c:Math.cos(p.yaw),sp:Math.sin(pitch),cp:Math.cos(pitch)}
     this.r.frame(this.w,this.h)
     this.r.lighting(1,1,1)
-    if(this.r.hardware)this.r.lights(m)
+    if(this.r.hardware)this.r.lights(m.match)
     this.r.view(p.x,this.cam.y,p.z,p.yaw,pitch,focal,0)
   }
   illuminate(x,z,flash=0){

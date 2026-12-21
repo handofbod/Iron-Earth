@@ -1,11 +1,11 @@
-import {mission,flagStatus,GOAL,LIMIT} from './flags.js'
+import {mission,noticeText,flagStatus,GOAL,LIMIT} from './flags.js'
 import {launch,advance} from './ordnance.js'
 import {roles,sides,shortName} from './arsenal.js'
 import {W,D,clamp,cell,visible,bases,trace} from './field.js'
 const gold='#ffcd74',white='#f7f5e9',sky='#91d7ff',red='#ff9679',shade='#0b1015b8'
 export function board(m,live=false){
- const team=t=>`<section class="team" style="--team:${t===m.side?sky:red}"><h4>${sides[t]}<span>${m.scores[t]}</span></h4><div>Soldier<span>CAP</span><span>K</span><span>D</span></div>`+
-  m.pawns.filter(a=>a.team===t).sort((a,b)=>b.captures-a.captures||b.kills-a.kills).map(a=>`<div class="${a.human?'me':''}">${a.name}<span>${a.captures}</span><span>${a.kills}</span><span>${a.deaths}</span></div>`).join('')+'</section>'
+ const team=t=>`<section class="team" style="--team:${t===m.side?sky:red}"><h4>${sides[t]}<span>${m.match.scores[t]}</span></h4><div>Soldier<span>CAP</span><span>K</span><span>D</span></div>`+
+  m.match.pawns.filter(a=>a.team===t).sort((a,b)=>b.captures-a.captures||b.kills-a.kills).map(a=>`<div class="${a===m.p?'me':''}">${a===m.p?'You':a.name}<span>${a.captures}</span><span>${a.kills}</span><span>${a.deaths}</span></div>`).join('')+'</section>'
  return (live?'<div class="kicker">Capture the flag &nbsp; / &nbsp; First to '+GOAL+' captures</div>':'')+'<div class="columns'+(live?' live':'')+'">'+team(0)+(live?'<canvas id="plan" width="384" height="608" aria-label="Battlefield map showing both flags, teammates and your position"></canvas>':'')+team(1)+'</div>'
 }
 export class HUD{
@@ -23,13 +23,14 @@ export class HUD{
    this.ctx.setTransform(ratio*this.ui,0,0,ratio*this.ui,0,0)
  }
  shot(m,a,b){
-   const shot={x:a.x+Math.sin(a.yaw),y:a.y+1.42,z:a.z-Math.cos(a.yaw),b,t:m.time,player:a.human}
-   if(a.human||Math.random()<.72)this.streaks.push(shot)
-   if(a.human&&(b.wall||b.victim)&&b.len<60)this.chip(m,b.x,b.y,b.z,6,b.victim?'#f9d397':'#bc9a69')
+   const shot={x:a.x+Math.sin(a.yaw),y:a.y+1.42,z:a.z-Math.cos(a.yaw),b,t:m.match.time,player:a===m.p}
+   if(a===m.p||Math.random()<.72)this.streaks.push(shot)
+   const hit=b.victimId!==undefined
+   if(a===m.p&&(b.wall||hit)&&b.len<60)this.chip(m,b.x,b.y,b.z,6,hit?'#f9d397':'#bc9a69')
  }
- debris(m,i,build){this.chip(m,i%W+.5,m.map.soil[i]+(build?0:.67),Math.floor(i/W)+.5,14,'#91613a')}
+ debris(m,i,build){this.chip(m,i%W+.5,m.match.map.soil[i]+(build?0:.67),Math.floor(i/W)+.5,14,'#91613a')}
  chip(m,x,y,z,n,c){
-  for(let j=0;j<n;j++)this.chips.push({x,y,z,vx:Math.random()*3-1.5,vy:Math.random()*2.8,vz:Math.random()*3-1.5,t:m.time,c})
+  for(let j=0;j<n;j++)this.chips.push({x,y,z,vx:Math.random()*3-1.5,vy:Math.random()*2.8,vz:Math.random()*3-1.5,t:m.match.time,c})
  }
  text(s,x,y,size=16,col=white,align='center',font='Barlow'){
    const g=this.ctx;g.font=size+'px '+font;g.textAlign=align;g.textBaseline='middle';g.fillStyle=col
@@ -49,23 +50,25 @@ export class HUD{
    return k
  }
  updateMap(m){
+   const {match}=m
    const k=3
-   if(this.lastMap!==m.map.version){
+   if(this.lastMap!==match.map.version){
      const c=this.map.getContext('2d')
      c.fillStyle='#55604a';c.fillRect(0,0,W*k,D*k)
      for(let i=0;i<W*D;i++){
-       const x=i%W,z=(i/W)|0,h=m.map.surface[i]
-       c.fillStyle=m.map.fixed[i]?h>2?'#272e2c':'#454538':h<0?'#392e25':h>0?'#806e4a':m.map.road[i]?'#928366':'#5f694f'
+       const x=i%W,z=(i/W)|0,h=match.map.surface[i]
+       c.fillStyle=match.map.fixed[i]?h>2?'#272e2c':'#454538':h<0?'#392e25':h>0?'#806e4a':match.map.road[i]?'#928366':'#5f694f'
        c.fillRect(x*k,z*k,k,k)
      }
      for(let i=0;i<2;i++){
        c.fillStyle=i===m.side?'#57acff70':'#d36a5070'
        c.fillRect(31*k,(i?5:D-15)*k,34*k,10*k)
      }
-     this.lastMap=m.map.version
+     this.lastMap=match.map.version
    }
  }
  tactical(m){
+   const {match}=m
    const plan=document.getElementById('plan')
    if(!plan)return
    this.updateMap(m)
@@ -80,9 +83,9 @@ export class HUD{
      c.beginPath();c.arc(x*k,z*k,r,0,Math.PI*2)
      c.fillStyle=col;c.fill();c.strokeStyle='#12202a';c.lineWidth=2;c.stroke()
    }
-   for(const a of m.bots)if(a.team===m.side&&a.hp>0)dot(a.x,a.z,6,sky)
+   for(const a of match.pawns)if(a!==p&&a.team===m.side&&a.hp>0)dot(a.x,a.z,6,sky)
    c.textAlign='center';c.font='17px DM'
-   for(const f of m.flags){
+   for(const f of match.flags){
      const col=f.team===m.side?sky:red,b=bases[f.team]
      c.strokeStyle=col;c.lineWidth=3
      c.strokeRect((b.x-3)*k,(b.z-3)*k,24,24)
@@ -101,6 +104,7 @@ export class HUD{
    c.restore()
  }
  radar(m){
+   const {match}=m
    const ctx=this.ctx,p=m.p,x=94,y=94,R=67,k=3
    this.updateMap(m)
    ctx.save();this.circle(x,y,R+3,'#0d1111bf');this.circle(x,y,R,'#171f1b');ctx.clip()
@@ -111,13 +115,13 @@ export class HUD{
    for(let i=-70;i<=70;i+=21){
      this.line(-70,i,70,i,'#ede2b319');this.line(i,-70,i,70,'#ede2b319')
    }
-   for(const b of m.bots){
-     if(b.hp<=0)continue
+   for(const b of match.pawns){
+     if(b===p||b.hp<=0)continue
      const friend=b.team===p.team,dx=(b.x-p.x)*k,dz=(b.z-p.z)*k
      if(!friend&&(b.cool<.24&&b.flash<=0||Math.hypot(dx,dz)>R))continue
      this.circle(dx,dz,3.8,'#0b1115');this.circle(dx,dz,2.85,friend?sky:'#ff7c56')
    }
-   for(const f of m.flags){
+   for(const f of match.flags){
      const dx=(f.x-p.x)*k,dz=(f.z-p.z)*k,sc=Math.min(1,(R-6)/(Math.hypot(dx,dz)||1))
      const col=f.team===m.side?sky:red
      this.circle(dx*sc,dz*sc,5.2,'#171d24')
@@ -130,12 +134,13 @@ export class HUD{
    this.text('N',x-Math.sin(p.yaw)*R,y-Math.cos(p.yaw)*R,15,gold)
  }
  effects(m){
+   const {match}=m
    const g=this.ctx,p=m.p
-   this.streaks=this.streaks.filter(s=>m.time-s.t<.087)
+   this.streaks=this.streaks.filter(s=>match.time-s.t<.087)
    for(const q of this.streaks){
      const end=this.project(q.b.x,q.b.y,q.b.z),start=q.player?{x:this.w*.592,y:this.h*.593}:this.project(q.x,q.y,q.z)
      if(!end||!start||q.player&&m.aim>.32)continue
-     const a=.15+(m.time-q.t)*6.7,b=a+.22
+     const a=.15+(match.time-q.t)*6.7,b=a+.22
      this.line(start.x+(end.x-start.x)*a,start.y+(end.y-start.y)*a,start.x+(end.x-start.x)*b,start.y+(end.y-start.y)*b,'#ffdc8c99',1.3)
      if(!q.player&&start.d<50){
        const radius=clamp(start.s*.6,5,60)
@@ -144,9 +149,9 @@ export class HUD{
        this.circle(start.x,start.y,radius,glow)
      }
    }
-   for(const b of m.blasts){
-     const age=m.time-b.time,k=this.project(b.x,b.y+.78,b.z)
-     if(!k||k.d>100||trace(m.map,p.x,m.eye,p.z,b.x-p.x,b.y+.65-m.eye,b.z-p.z,.97))continue
+   for(const b of match.blasts){
+     const age=match.time-b.time,k=this.project(b.x,b.y+.78,b.z)
+     if(!k||k.d>100||trace(match.map,p.x,m.eye,p.z,b.x-p.x,b.y+.65-m.eye,b.z-p.z,.97))continue
      const size=clamp(k.s*4.1,12,this.h*1.6)
      g.save()
      if(age<.31){
@@ -169,9 +174,9 @@ export class HUD{
      }
      g.restore()
    }
-   this.chips=this.chips.filter(c=>m.time-c.t<.39)
+   this.chips=this.chips.filter(c=>match.time-c.t<.39)
    for(const c of this.chips){
-     const t=m.time-c.t,k=this.project(c.x+c.vx*t,c.y+c.vy*t-5*t*t,c.z+c.vz*t)
+     const t=match.time-c.t,k=this.project(c.x+c.vx*t,c.y+c.vy*t-5*t*t,c.z+c.vz*t)
      if(k){const size=clamp(k.s*.039,1.5,10);this.rect(k.x,k.y,size,size,c.c)}
    }
    if(p.flash>0&&m.aim<.75){
@@ -197,6 +202,7 @@ export class HUD{
    }
  }
  score(m,small,scope){
+   const {match}=m
    const X=this.w/2,y=small?9:22,hw=small?147:207,h=small?34:46,mid=small?31:41
    this.rect(X-hw,y,hw*2,h,shade)
    this.rect(X-mid,y,mid*2,h,'#10171ddd')
@@ -205,31 +211,33 @@ export class HUD{
      const x=X+a*(hw-(small?34:58))
      this.text(sides[i].toUpperCase(),x,y+h*.32,small?15:19,col)
      this.text(flagStatus(m,i),x,y+h*.76,small?10:12,white,'center','DM')
-     this.text(m.scores[i],X+a*(mid+(small?20:25)),y+h/2,small?22:30,white)
+     this.text(match.scores[i],X+a*(mid+(small?20:25)),y+h/2,small?22:30,white)
      for(let j=0;j<GOAL;j++){
        const step=(hw-mid)/GOAL
-       this.rect(X+a*(mid+j*step),y+h,a*(step-2),3,j<m.scores[i]?col:col+'68')
+       this.rect(X+a*(mid+j*step),y+h,a*(step-2),3,j<match.scores[i]?col:col+'68')
      }
    }
-   const secs=Math.max(0,Math.ceil(LIMIT-m.time))
-   this.text(m.overtime?'OT':Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0'),X,y+h*.375,small?16:20,m.overtime?gold:white,'center','DM')
-   this.text(m.overtime?'NEXT FLAG':'FIRST TO '+GOAL,X,y+h*.785,small?10:12,gold)
+   const secs=Math.max(0,Math.ceil(LIMIT-match.time))
+   this.text(match.overtime?'OT':Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0'),X,y+h*.375,small?16:20,match.overtime?gold:white,'center','DM')
+   this.text(match.overtime?'NEXT FLAG':'FIRST TO '+GOAL,X,y+h*.785,small?10:12,gold)
    if(!scope){
-     const msg=m.notice&&m.notice.until>m.time?m.notice.text.toUpperCase():mission(m)
+     const hasNotice=match.notice?.until>match.time
+     const msg=hasNotice?noticeText(m).toUpperCase():mission(m)
      const length=Math.min(this.w-16,msg.length*(small?6.5:7.85)+32)
      this.rect(X-length*.5,y+h+7,length,small?22:26,'#0a1015b0')
-     this.text(msg,X,y+h+(small?18:20),small?14:17,m.notice?.until>m.time||m.flags[1-m.side].carrier===m.p?gold:white)
+     this.text(msg,X,y+h+(small?18:20),small?14:17,hasNotice||match.flags[1-m.side].carrier===m.p?gold:white)
    }
  }
  objectives(m,small){
+   const {match}=m
    const c=this.ctx,p=m.p,w=this.w,h=this.h,centre=w/2
-   const taken=m.flags[1-m.side].carrier===p
+   const taken=match.flags[1-m.side].carrier===p
    const marks=[]
    const draw=(f,home)=>{
      const friend=f.team===m.side||home
      const point=home?bases[p.team]:f,dx=point.x-p.x,dz=point.z-p.z,dist=Math.hypot(dx,dz)
      if(dist<1.4)return
-     const y=f.carrier&&!home?f.carrier.y+4.13:m.map.surface[cell(point.x,point.z)]+(f.home||home?5.44:3.22)
+     const y=f.carrier&&!home?f.carrier.y+4.13:match.map.surface[cell(point.x,point.z)]+(f.home||home?5.44:3.22)
      const q=this.project(point.x,y,point.z)
      const dir=Math.sin(Math.atan2(dx,-dz)-p.yaw)>0?1:-1
      const edge=!q||q.x<36||q.x>w-36
@@ -256,26 +264,27 @@ export class HUD{
      this.text(value,0,27,13,white,'center','DM')
      c.restore()
    }
-   if(taken)draw(m.flags[m.side],true)
-   for(const f of m.flags)if(f.carrier!==p&&(!taken||!f.home))draw(f,false)
+   if(taken)draw(match.flags[m.side],true)
+   for(const f of match.flags)if(f.carrier!==p&&(!taken||!f.home))draw(f,false)
  }
  trajectory(m){
+   const {match}=m
    const p=m.p
    if(m.priming){
-     const q=launch(m,p)
+     const q=launch(match,p)
      for(let i=0;i<185;i++){
-       const hit=advance(m.map,q,1/60)
+       const hit=advance(match.map,q,1/60)
        if(i%4&&!hit)continue
        const pos=this.project(q.x,q.y,q.z)
        if(!pos||pos.d<1.6)continue
-       if(trace(m.map,p.x,m.eye,p.z,q.x-p.x,q.y-m.eye,q.z-p.z,.98))break
+       if(trace(match.map,p.x,m.eye,p.z,q.x-p.x,q.y-m.eye,q.z-p.z,.98))break
        const radius=hit?5:2
        this.circle(pos.x,pos.y,radius+1,'#20190b99')
        this.circle(pos.x,pos.y,radius,hit?gold:white)
        if(q.rest)break
      }
    }
-   for(const q of m.shells){
+   for(const q of match.shells){
      if(q.owner.team===p.team&&q.owner!==p)continue
      const dist=Math.hypot(q.x-p.x,q.z-p.z)
      if(dist>10)continue
@@ -288,6 +297,7 @@ export class HUD{
    }
  }
  render(m,touch,locked){
+   const {match}=m
    const c=this.ctx,p=m.p,w=this.w,h=this.h,X=w*.5,Y=h*.5,small=h<560||w<800
    c.clearRect(0,0,w,h)
    if(this.r.r.hardware){
@@ -297,12 +307,12 @@ export class HUD{
    }
    this.effects(m)
    const scope=m.aim>.79&&m.scoped
-   for(const a of m.bots){
-    if(a.hp<=0)continue
+   for(const a of match.pawns){
+    if(a===p||a.hp<=0)continue
     const k=this.project(a.x,a.y+2.095,a.z)
     if(!k||k.d<.45||k.d>47||k.x<0||k.x>w)continue
     const friend=a.team===m.side
-    if(!friend&&(k.d>26&&m.aim<.5||!visible(m.map,{...p,y:m.eye-1.46},a)))continue
+    if(!friend&&(k.d>26&&m.aim<.5||!visible(match.map,{...p,y:m.eye-1.46},a)))continue
     const x=k.x,y=k.y
     if(friend){
      this.circle(x,y,5.4,'#0c283aaa')
@@ -365,14 +375,14 @@ export class HUD{
    }
    if(!small&&!scope)this.radar(m)
    this.score(m,small,scope)
-   if(!small&&!scope)for(let i=0;i<m.feed.length;i++){
-     const e=m.feed[i]
-     if(m.time-e.time>5)continue
+   if(!small&&!scope)for(let i=0;i<match.feed.length;i++){
+     const e=match.feed[i]
+     if(match.time-e.time>5)continue
      const y=38+i*28
      this.rect(w-247,y-12,222,25,'#0e141987')
-     this.text(e.killer.name,w-234,y,16,e.killer.human?gold:e.killer.team===m.side?sky:red,'left')
+     this.text(e.killer===p?'You':e.killer.name,w-234,y,16,e.killer===p?gold:e.killer.team===m.side?sky:red,'left')
      this.text(e.weapon,w-131,y,12,'#eee7d7','center','DM')
-     this.text(e.victim.name,w-36,y,16,e.victim.human?gold:e.victim.team===m.side?sky:red,'right')
+     this.text(e.victim===p?'You':e.victim.name,w-36,y,16,e.victim===p?gold:e.victim.team===m.side?sky:red,'right')
    }
    const inset=small?13:31,base=h-inset
    if(p.hp>0){
@@ -397,7 +407,7 @@ export class HUD{
       this.text(m.soil+'   SOIL',right-13,base-38,25,gold,'right')
       this.text('ENTRENCHING TOOL',right-13,base-14,16,white,'right')
     }
-    if(!touch&&!small&&(m.time<14||m.tool||!locked&&m.time<25)){
+    if(!touch&&!small&&(match.time<14||m.tool||!locked&&match.time<25)){
       const txt=m.tool?'LMB  Dig     /     RMB  Place soil     /     Q  Weapon':!locked?'Click for mouse look    /    Arrows to turn    /    P  Pause':'WASD  Move    /    RMB  Aim    /    2  Shovel    /    Hold G  Grenade    /    Esc  Pause'
       this.text(txt,X,base-15,14,white,'center','Inter')
     }

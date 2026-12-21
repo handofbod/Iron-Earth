@@ -1,6 +1,6 @@
 // Compare runs on the same machine. Wall times are observations, never pass/fail limits.
 import {readFile} from 'node:fs/promises'
-import {Match} from '../dist/match.js'
+import {singlePlayer} from '../dist/match.js'
 import {makeField} from '../dist/field.js'
 import {sunlight,lightScene} from '../dist/lighting.js'
 import {terrain,scenery,verge} from '../dist/scenery.js'
@@ -19,14 +19,14 @@ function measure(label,warmup,count,fn){
 
 console.log(process.version,process.platform,process.arch,'— milliseconds per operation')
 for(const editing of [false,true]){
-  const m=new Match(0,4,()=>{},452)
+  const m=singlePlayer(0,4,()=>{},452)
   Object.assign(m.p,{x:36.5,z:135.5,yaw:0,pitch:-.65})
   m.switchTool(true)
   const idle={},dig={fire:true},build={right:true}
   measure(editing?'Engineer digging and filling':'Stationary engineer',600,3600,()=>{
-    m.tick(1/60,editing?(m.map.version%2?build:dig):idle)
+    m.match.tick(1/60,{[m.p.id]:editing?(m.match.map.version%2?build:dig):idle})
   })
-  console.log('Total terrain edits including warmup',m.map.version)
+  console.log('Total terrain edits including warmup',m.match.map.version)
 }
 
 // Use the same static geometry, camera and WASM memory layout as the regression suite.
