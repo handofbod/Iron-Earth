@@ -56,8 +56,10 @@ Run the regression suite from the same folder:
 npm test
 ```
 
+The offline v0.2 regression reference is Git commit `206d1a7`. To compare performance on the same machine, run `node scripts/benchmark.mjs` several times with other heavy workloads closed. It reports median, 95th and 99th percentile milliseconds for seeded 60 Hz simulation ticks with 15 bots, terrain shadow calculation and an uncached 800 × 480 static WASM frame. The engineer alternates digging and filling in the second scenario. These measurements exclude browser compositing and WebGL. To check interactive performance, deploy with `npm run dev`, press V and compare the same renderer, resolution, location and terrain activity.
+
 For rasterizer changes only, run `npm ci` followed by `npm run raster` (requires access to the npm registry).
 
 The existing `.openai/hosting.json` is retained for provenance from the original private prototype. Local development does not depend on OpenAI hosting, and pushing to a newly configured Git remote does not automatically deploy the original Site.
 
-This export retains the prototype's Git history. No remote or credentials are configured in the export. Create a private repository with no initial README, then configure its remote URL and push the existing main branch. For commercial development, agree ownership and third-party asset licensing before public release.
+For commercial development, agree ownership and third-party asset licensing before public release.

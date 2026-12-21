@@ -37,6 +37,32 @@ for(let s=0;s<2;s++){
  assert.ok(!m.toolTarget().canDig)
 }
 console.log('Both spawn zones passed 240 random spawns, protection and terrain checks')
+// Capture v0.2 movement over half a second on a clear, level stretch of road.
+for(const [input,distance] of [
+  [{},2.275],[{rightward:1},2.275],[{sprint:true},3.5],
+  [{crouch:true},.925],[{right:true},1.175],[{jump:true},2.275]
+]){
+  const m=new Match(0,0,()=>{},123)
+  lane(m)
+  step(m,30,{forward:1,...input})
+  assert.ok(Math.abs(Math.hypot(m.p.x-48.5,m.p.z-36.5)-distance)<1e-8)
+  assert.ok(Math.abs(m.p.y-(input.jump?1.0125:0))<1e-8)
+  assert.equal(m.p.grounded,!input.jump)
+}
+// Tick intervals observed on v0.2 at 60 Hz, in faction and role order.
+const cadence=[[15,6,7,56,11],[39,7,5,54,16]]
+for(let side=0;side<2;side++)for(let role=0;role<5;role++){
+  const shots=[]
+  const m=new Match(side,role,(kind,a)=>{
+    if(kind==='shot'&&a===m.p)shots.push(Math.round(m.time*60))
+  },123)
+  lane(m)
+  step(m,120,{fire:true,tap:!m.gun.auto})
+  const period=cadence[side][role]
+  const count=Math.min(m.gun.mag,Math.ceil(120/period))
+  assert.deepEqual(shots,Array.from({length:count},(_,i)=>1+i*period),m.gun.name)
+}
+console.log('Movement, jump and all ten primary weapon timings match v0.2 at 60 Hz')
 for(let s=0;s<2;s++)for(let role=0;role<5;role++){
   const log=[],m=new Match(s,role,k=>log.push(k),3394)
   assert.equal(m.bots.filter(a=>a.team===s).length,7)
