@@ -22,6 +22,7 @@ export class Battle{
   const labels=$('touch').querySelectorAll('[data-act]')
   labels.forEach(b=>{if(b.dataset.act==='aim')b.textContent='Aim';if(b.dataset.act==='fire')b.textContent='Fire'})
   this.capture()
+  this.room=room
   this.network=room?await room.deploy(side,role,event=>{
     if(this.status==='play')this.effect(event)
   }):null
@@ -137,7 +138,7 @@ export class Battle{
      }
    }
    this.tap=false;this.altTap=false
-   this.scene.render(m);this.hud.render(m,this.touch,document.pointerLockElement===canvas)
+   this.scene.render(m);this.hud.render(m,this.touch,document.pointerLockElement===canvas,this.room?.inviteCode)
    if(k.Tab)this.showBoard()
    if(this.info)this.hud.text((r.r.hardware?'WebGL':'Software')+'   '+Math.round(1000/this.mean)+' FPS   '+r.w+' × '+r.h,16,this.hud.h-116,14,'#fff','left','DM')
    if(m.match.ended){this.end();return}

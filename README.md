@@ -4,7 +4,7 @@ A browser FPS set in a fictionalised Normandy village. **Deploy solo** starts th
 
 ## Private matches
 
-1. Choose **Host multiplayer**. Copy the invite link or share the six-character code. On a local-only server, **Open a second tab** lets you try both seats on one computer.
+1. Choose **Host multiplayer**. Copy the invite link or share the six-character room code. The code stays on the battlefield HUD while the second seat is open. You can also find it in the Esc menu. On a local-only server, **Open a second tab** lets you try both seats on one computer.
 2. The second player opens the invite or chooses **Join game** and enters the code on the same server. The guest starts with the opposite faction selected. Both players can choose either faction and any role.
 3. Choose **Deploy** independently. The first deployment starts the match with 15 bots. A second deployment replaces a bot at camp without restarting the match. A star identifies the other player on the scoreboard.
 4. Esc opens the menu and stops your inputs. The match continues. You can copy the invite here too. If someone leaves, a bot takes over their soldier and the other player can keep playing. The last departure closes the room.

@@ -115,6 +115,7 @@ export class PrivateRoom{
         if(!this.pending)clearTimeout(this.timeout)
         const first=!this.code
         this.code=msg.code
+        this.inviteCode=msg.other?null:msg.code
         this.link=new URL(location.pathname+'#join='+msg.code,msg.inviteOrigin||location.origin).href
         onLobby(msg,first)
       }else if(msg.type==='state'){

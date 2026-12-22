@@ -296,7 +296,7 @@ export class HUD{
      this.text('GRENADE',x,y+25,15,red)
    }
  }
- render(m,touch,locked){
+ render(m,touch,locked,inviteCode){
    const {match}=m
    const c=this.ctx,p=m.p,w=this.w,h=this.h,X=w*.5,Y=h*.5,small=h<560||w<800
    c.clearRect(0,0,w,h)
@@ -374,6 +374,13 @@ export class HUD{
      else if(!m.ammo&&!m.tool&&!m.throwTime)this.text(m.reserve?'R    RELOAD':'RETURN TO SPAWN FOR AMMO',X,Y+45,18,gold)
    }
    if(!small&&!scope)this.radar(m)
+   if(inviteCode){
+     const x=small?13:14,y=small?82:178
+     this.rect(x,y,160,32,'#0b1015d9')
+     this.rect(x,y,2,32,gold)
+     this.text('ROOM CODE',x+11,y+16,15,white,'left')
+     this.text(inviteCode,x+150,y+16,19,gold,'right','DM')
+   }
    this.score(m,small,scope)
    if(!small&&!scope)for(let i=0;i<match.feed.length;i++){
      const e=match.feed[i]
