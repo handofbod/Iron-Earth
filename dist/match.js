@@ -10,12 +10,16 @@ const lanes=[47,16,40,79,50,62,32,48]
 const botRoles=[0,2,1,0,1,3,4,0]
 const teamSize=botRoles.length
 
+export function validLoadout(team,role){
+  return (team===0||team===1)&&Number.isInteger(role)&&!!weapons[team][role]
+}
+
 // Slot numbers and pawn IDs remain fixed for the entire round, including respawns.
 function roster(humans){
   const roles=new Map()
   for(const {team,slot=0,role} of humans){
-    if((team!==0&&team!==1)||!Number.isInteger(slot)||slot<0||slot>=teamSize||
-       !Number.isInteger(role)||!weapons[team][role])throw new RangeError('Invalid team, slot or role')
+    if(!validLoadout(team,role)||!Number.isInteger(slot)||slot<0||slot>=teamSize)
+      throw new RangeError('Invalid team, slot or role')
     const id=team*teamSize+slot
     if(roles.has(id))throw new Error('Duplicate human slot')
     roles.set(id,role)
@@ -38,6 +42,34 @@ export class Match{
       else this.bots.push(a)
       this.spawn(a)
     }
+  }
+  // Change controllers in place. Flags, feed entries and projectiles refer to pawns.
+  addHuman(team,role){
+    if(this.ended||!validLoadout(team,role))return null
+    const a=this.bots.find(b=>b.team===team&&this.flags[1-team].carrier!==b&&
+      !this.shells.some(q=>q.owner===b))
+    if(!a)return null
+    this.bots.splice(this.bots.indexOf(a),1)
+    a.human=true
+    a.role=role
+    const player=new Player(this,a)
+    this.players.set(a.id,player)
+    this.spawn(a)
+    return player
+  }
+  releaseHuman(id){
+    const player=this.players.get(id)
+    if(!player)return
+    const a=player.p
+    // The soldier continues under AI control, even while carrying a flag or dead.
+    this.players.delete(id)
+    a.human=false
+    a.hp=Math.min(65,a.hp)
+    a.crouch=false
+    a.rounds=player.ammo
+    a.frag=player.grenades>0
+    a.repath=0
+    this.bots.push(a)
   }
   spawn(a){
     const {x,z}=spawnPoint(this,a)

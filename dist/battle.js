@@ -14,16 +14,21 @@ export class Battle{
   this.ready=createRenderer(canvas).then(r=>{this.renderer=r;this.scene=new Scene(r);this.hud=new HUD(r)})
   this.bind()
  }
- async start(side,role){
+ async start(side,role,room){
   this.status='loading';$('loading').hidden=false
   this.touch=coarse()
   $('pause').hidden=$('result').hidden=$('scores').hidden=true
   $('touch').hidden=!this.touch
   const labels=$('touch').querySelectorAll('[data-act]')
   labels.forEach(b=>{if(b.dataset.act==='aim')b.textContent='Aim';if(b.dataset.act==='fire')b.textContent='Fire'})
-  this.m=singlePlayer(side,role,event=>this.effect(event))
   this.capture()
+  this.network=room?await room.deploy(side,role,event=>{
+    if(this.status==='play')this.effect(event)
+  }):null
+  this.m=this.network?.player??singlePlayer(side,role,event=>this.effect(event))
+  this.controls=this.network??this.m
   await this.ready
+  if(this.status!=='loading')return
   this.hud.reset()
   this.scene.load(this.m)
   this.renderer.resize();this.hud.resize()
@@ -63,7 +68,8 @@ export class Battle{
   }
  }
  clear(){
-   if(this.m)this.m.priming=false
+   if(this.network)this.network.idle()
+   else if(this.m)this.m.priming=false
    this.keys={};this.tap=false;this.altTap=false;this.fire=false;this.right=false;this.jump=false;this.aimId=this.stickId=null;this.padX=this.padY=0
    $('stick').firstElementChild.style.transform=''
    $('scores').hidden=true
@@ -81,6 +87,7 @@ export class Battle{
    if(this.status!=='play')return
    this.status='pause';game.className='';this.clear()
    if(document.pointerLockElement===canvas)document.exitPointerLock()
+   $('pauseTitle').textContent=this.network?'Match in progress':'Match paused'
    $('pauseLabel').textContent=sides[this.m.side]+'  /  '+roles[this.m.p.role]
    $('pause').hidden=false;cancelAnimationFrame(this.frame)
  }
@@ -104,16 +111,19 @@ export class Battle{
    const elapsed=Math.max(0,t-this.last),dt=Math.min(.18,elapsed/1000);this.last=t
    const m=this.m,k=this.keys,r=this.renderer
    const input={
-     forward:(k.KeyW?1:0)-(k.KeyS?1:0)-this.padY,
-     rightward:(k.KeyD?1:0)-(k.KeyA?1:0)+this.padX,
-     aim:this.right,sprint:k.ShiftLeft||k.ShiftRight||this.padY<-.93,
-     jump:k.Space||this.jump,crouch:k.KeyC||k.ControlLeft,
+     forward:clamp((k.KeyW?1:0)-(k.KeyS?1:0)-this.padY,-1,1),
+     rightward:clamp((k.KeyD?1:0)-(k.KeyA?1:0)+this.padX,-1,1),
+     sprint:!!(k.ShiftLeft||k.ShiftRight||this.padY<-.93),
+     jump:!!(k.Space||this.jump),crouch:!!(k.KeyC||k.ControlLeft),
      right:this.right,fire:this.fire,tap:this.tap,altTap:this.altTap
    }
-   m.turn(((k.ArrowRight?1:0)-(k.ArrowLeft?1:0))*dt*1.78,((k.ArrowDown?1:0)-(k.ArrowUp?1:0))*dt*1.39)
-   const n=Math.max(1,Math.ceil(dt*60)),inputs={[m.p.id]:input}
-   for(let i=0;i<n;i++){
-     m.match.tick(dt/n,inputs);input.tap=input.altTap=false
+   this.controls.turn(((k.ArrowRight?1:0)-(k.ArrowLeft?1:0))*dt*1.78,((k.ArrowDown?1:0)-(k.ArrowUp?1:0))*dt*1.39)
+   if(this.network)this.network.frame(input)
+   else{
+     const n=Math.max(1,Math.ceil(dt*60)),inputs={[m.p.id]:input}
+     for(let i=0;i<n;i++){
+       m.match.tick(dt/n,inputs);input.tap=input.altTap=false
+     }
    }
    if(this.touch){
      const sidearm=$('touch').querySelector('[data-act=sidearm]'),name=m.pistol&&!m.tool?'Primary':'Pistol'
@@ -155,7 +165,7 @@ export class Battle{
    window.addEventListener('blur',()=>this.pause())
    document.addEventListener('visibilitychange',()=>{if(document.hidden)this.pause()})
    window.addEventListener('keydown',e=>{
-     if(!$('book').hidden)return
+     if(!$('book').hidden||$('shareDialog').open)return
      if(e.code==='Escape'&&this.status==='pause'&&!e.repeat){this.resume();return}
      if(this.status!=='play'||e.altKey||e.metaKey)return
      if(e.code==='Tab'||e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault()
@@ -163,26 +173,26 @@ export class Battle{
      if(e.repeat)return
      const m=this.m
      switch(e.code){
-       case 'KeyR':m.reloadGun();break
-       case 'KeyQ':m.switchTool(!m.tool);break
-       case 'Digit1':m.equip(0);break
-       case 'Digit3':m.equip(1);break
-       case 'KeyG':m.prime();break
-       case 'Digit2':m.switchTool(true);break
+       case 'KeyR':this.controls.reloadGun();break
+       case 'KeyQ':this.controls.switchTool(!m.tool);break
+       case 'Digit1':this.controls.equip(0);break
+       case 'Digit3':this.controls.equip(1);break
+       case 'KeyG':this.controls.prime();break
+       case 'Digit2':this.controls.switchTool(true);break
        case 'KeyV':this.info=!this.info;break
        case 'KeyP':case 'Escape':this.pause();break
        case 'Tab':$('scores').hidden=false;this.showBoard();break
      }
    })
-   window.addEventListener('keyup',e=>{if(this.keys)delete this.keys[e.code];if(e.code==='KeyG'&&this.status==='play')this.m.release();if(e.code==='Tab')$('scores').hidden=true})
+   window.addEventListener('keyup',e=>{if(this.keys)delete this.keys[e.code];if(e.code==='KeyG'&&this.status==='play')this.controls.release();if(e.code==='Tab')$('scores').hidden=true})
    canvas.addEventListener('contextmenu',e=>e.preventDefault())
-   canvas.addEventListener('wheel',e=>{if(this.status==='play'){e.preventDefault();if(this.m.swap<=0)this.m.equip(((this.m.tool?2:+this.m.pistol)+(e.deltaY>0?1:2))%3)}},{passive:false})
+   canvas.addEventListener('wheel',e=>{if(this.status==='play'){e.preventDefault();if(this.m.swap<=0)this.controls.equip(((this.m.tool?2:+this.m.pistol)+(e.deltaY>0?1:2))%3)}},{passive:false})
    document.addEventListener('mousemove',e=>{
      if(this.status!=='play'||this.touch)return
      if(!document.pointerLockElement&&(e.target!==canvas||!this.hovered))return
      const factor=.0024*this.settings.sensitivity
      if(Math.abs(e.movementX)>480||Math.abs(e.movementY)>480)return
-     this.m.turn(e.movementX*factor,e.movementY*factor)
+     this.controls.turn(e.movementX*factor,e.movementY*factor)
    })
    canvas.addEventListener('mousedown',e=>{
      if(this.status!=='play'||this.touch)return
@@ -205,7 +215,7 @@ export class Battle{
    window.addEventListener('pointermove',e=>{
      if(!this.touch||this.status!=='play')return
      if(this.aimId===e.pointerId){
-       this.m.turn((e.clientX-this.tx)*.005*this.settings.sensitivity,(e.clientY-this.ty)*.005*this.settings.sensitivity)
+       this.controls.turn((e.clientX-this.tx)*.005*this.settings.sensitivity,(e.clientY-this.ty)*.005*this.settings.sensitivity)
        this.tx=e.clientX;this.ty=e.clientY
      }
      if(this.stickId===e.pointerId)this.dragStick(e)
@@ -219,17 +229,18 @@ export class Battle{
      const cmd=b.dataset.act
      b.onpointerdown=e=>{
        e.preventDefault();b.setPointerCapture(e.pointerId)
+       if(this.status!=='play')return
        if(cmd==='pause')this.pause()
-       if(cmd==='sidearm')this.m.equip(this.m.pistol&&!this.m.tool?0:1)
-       if(cmd==='grenade')this.m.prime()
-       if(cmd==='swap')this.m.switchTool(!this.m.tool)
-       if(cmd==='reload')this.m.reloadGun()
+       if(cmd==='sidearm')this.controls.equip(this.m.pistol&&!this.m.tool?0:1)
+       if(cmd==='grenade')this.controls.prime()
+       if(cmd==='swap')this.controls.switchTool(!this.m.tool)
+       if(cmd==='reload')this.controls.reloadGun()
        if(cmd==='fire')this.tap=this.fire=true
        if(cmd==='jump')this.jump=true
        if(cmd==='aim'){if(this.m.tool)this.altTap=this.right=true;else this.right=!this.right}
      }
      b.onpointerup=b.onpointercancel=()=>{
-       if(cmd==='grenade')this.m.release()
+       if(cmd==='grenade'&&this.status==='play')this.controls.release()
        if(cmd==='fire')this.fire=false
        if(cmd==='aim'&&this.m.tool)this.right=false
        if(cmd==='jump')this.jump=false

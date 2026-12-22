@@ -12,6 +12,9 @@
 </head>
 <body>
 <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
+ <symbol id="squad" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.6"/><path d="M2 21v-2a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v2m0-16a3.5 3.5 0 0 1 0 7m2 2a6 6 0 0 1 4 6v1"/></symbol>
+ <symbol id="enter" viewBox="0 0 24 24"><path d="M14 3h7v18h-7M2 12h14m-6-6 6 6-6 6"/></symbol>
+ <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="1"/><path d="M15 5V3H3v12h2"/></symbol>
  <symbol id="keyboard" viewBox="0 0 24 24"><rect x="1" y="5" width="22" height="14" rx="1.5"/><path d="M4 9h2m2 0h2m2 0h2m2 0h2m-14 3h2m2 0h2m2 0h2m2 0h3M7 15h10"/></symbol>
  <symbol id="volume" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M2 9H6L12 4V20L6 15H2Z"/><path d="M15 8Q19 12 15 16M18 5Q25 12 18 19"/></symbol>
  <symbol id="muted" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M2 9H6L12 4V20L6 15H2Z"/><path d="M16 9L22 15M22 9L16 15"/></symbol>
@@ -52,7 +55,20 @@
       <div id="roles" role="group" aria-label="Select role"></div>
       <div class="kit"><svg viewBox="0 0 38 25"><path d="M1 2H4V1H7V2H32V0H34V2H37V8H29L27 10H19Q18 16 12 15H9L7 23H0L4 10L0 8Z M11 10L10 14H14L17 10Z"/></svg><span id="pistolName"></span><i></i><svg viewBox="0 0 38 25" class="stickBomb"><path transform="rotate(38 17 13)" d="M11 0h14v10h-5v14h-4V10h-5Z"/></svg><svg viewBox="0 0 38 25" class="fragBomb"><path d="M12 2h10v4l5 5v8l-5 5H11l-4-5v-8l5-5Z M21 2l5-2 5 11-2 1-5-9Z"/></svg><span id="grenadeName"></span></div>
     </section>
-    <button class="primary" id="deploy"><span>Deploy</span></button>
+    <div id="lobby" hidden>
+      <div class="roomInfo">
+        <div>Private room <span id="occupancy"></span></div>
+        <strong id="roomCode"></strong>
+      </div>
+      <button id="copyInvite" class="roomButton"><svg><use href="#copy"/></svg>Copy invite link</button>
+      <button id="exitRoom" class="roomButton" aria-label="Leave room" title="Leave room"><svg><use href="#close"/></svg></button>
+      <div id="partner" role="status"></div>
+    </div>
+    <button class="primary" id="deploy"><span>Deploy solo</span></button>
+    <div id="multiplayer">
+      <button id="host" class="roomButton"><svg><use href="#squad"/></svg>Host multiplayer</button>
+      <button id="join" class="roomButton"><svg><use href="#enter"/></svg>Join game</button>
+    </div>
   </div>
   <aside class="location">
     <div><svg><use href="#pin"/></svg>Sainte-Mère-Église</div>
@@ -71,7 +87,11 @@
   </div>
   <div id="scores" class="overlay" hidden><section class="dialog wide" id="board"></section></div>
   <div id="pause" class="overlay" hidden><section class="dialog small">
-    <div class="kicker" id="pauseLabel">Iron Earth</div><h3>Match paused</h3>
+    <div class="kicker" id="pauseLabel">Iron Earth</div><h3 id="pauseTitle">Match paused</h3>
+    <div id="pauseRoom" hidden>
+      <p>Room <strong id="pauseCode"></strong> · <span id="pausePlayers"></span></p>
+      <button class="secondary" id="pauseInvite">Copy invite link</button>
+    </div>
     <button id="resume" class="primary">Resume</button>
     <button id="controls2" class="secondary">Controls &amp; settings</button>
     <button id="leave" class="secondary">Leave match</button>
@@ -103,6 +123,23 @@
     <label>Sound volume <input id="level" type="range" min="0" max="100" value="65"><output id="levelOut">65%</output></label>
   </section>
 </div>
+<dialog id="joinDialog" class="dialog small" aria-labelledby="joinTitle">
+  <button class="close" aria-label="Cancel"><svg><use href="#close"/></svg></button>
+  <div class="kicker">Private match</div>
+  <h3 id="joinTitle">Join game</h3>
+  <form id="joinForm">
+    <label for="codeEntry">Enter the six-character room code</label>
+    <input id="codeEntry" maxlength="6" minlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="••••••" required autofocus>
+    <button class="primary" type="submit">Join room</button>
+  </form>
+</dialog>
+<dialog id="shareDialog" class="dialog small" aria-labelledby="shareTitle">
+  <button class="close" aria-label="Close"><svg><use href="#close"/></svg></button>
+  <div class="kicker">Private match</div>
+  <h3 id="shareTitle">Invite link</h3>
+  <label for="inviteLink">Copy this link to share your room</label>
+  <input id="inviteLink" readonly>
+</dialog>
 <div id="toast" role="status" hidden></div>
 <script type="module" src="main.js"></script>
 </body>

@@ -1,6 +1,15 @@
 # Iron Earth • Normandy 1944
 
-A browser FPS set in a fictionalised Normandy village. Offline deployment still starts an 8 vs 8 match with one player, seven friendly bots and eight opposing bots. The v0.3 simulation also supports multiple independent human slots in a local process. The second slot is currently exercised by tests. There is no network server or online lobby yet.
+A browser FPS set in a fictionalised Normandy village. **Deploy solo** starts the original offline 8 vs 8 game with one player, seven friendly bots and eight opposing bots. **Host multiplayer** creates a private room for two browsers on the same development server.
+
+## Private matches
+
+1. Choose **Host multiplayer**. Copy the invite link or share the six-character code. On a local-only server, **Open a second tab** lets you try both seats on one computer.
+2. The second player opens the invite or chooses **Join game** and enters the code on the same server. The guest starts with the opposite faction selected. Both players can choose either faction and any role.
+3. Choose **Deploy** independently. The first deployment starts the match with 15 bots. A second deployment replaces a bot at camp without restarting the match. A star identifies the other player on the scoreboard.
+4. Esc opens the menu and stops your inputs. The match continues. You can copy the invite here too. If someone leaves, a bot takes over their soldier and the other player can keep playing. The last departure closes the room.
+
+**Play again** after the final score starts or joins a fresh round in the same room. **Leave match** and **Change loadout** return to the main menu and release the seat. A disconnected player can use the invite again while the room still exists. Rejoining assigns a new deployment, with no reserved seat or account.
 
 ## Capture the flag
 
@@ -22,7 +31,7 @@ The 96 × 152 metre map has a central village, roads, flanking lanes, farms, hed
 | Hold Tab | Scoreboard and tactical map on wider screens |
 | Esc or P, M, V | Pause, mute, show renderer and frame rate |
 
-Choose a faction and role and select Deploy. If pointer lock is unavailable, click in the game, use the mouse to look and use the arrow keys to keep turning at the edge of the screen. On touch screens drag the left stick to move, drag the view to aim and hold Frag to line up a throw.
+If pointer lock is unavailable, click in the game, use the mouse to look and use the arrow keys to keep turning at the edge of the screen. On touch screens drag the left stick to move, drag the view to aim and hold Frag to line up a throw.
 
 The Allies carry the M1911A1 and two Mk II grenades. The Axis carry the Walther P38 and two M24 grenades. Both firearms keep their own ammunition when switching. Weapons have timed actions including bolt cycles, slide travel, magazine changes, belt replacement, clip loading and single-round loading on scoped rifles. Return to your camp for reserve ammunition when low. Your grenades can hurt you and enemies. Allies are protected from friendly fire.
 
@@ -30,32 +39,41 @@ The soil surface is mutable from three metres below the field to three above it.
 
 ## Source
 
-Serve the static files in `dist/` over HTTP or HTTPS. There are no external runtime dependencies. Use `npm test` to check offline and multi-human match logic, geometry and software rendering. Only changes to `src/raster.ts` require compilation. Run `npm ci` and then `npm run raster` to regenerate `dist/raster.wasm`.
+Serving the static files in `dist/` over HTTP or HTTPS supports solo play without external runtime dependencies. Multiplayer also needs the Node.js server and its `ws` package. Only changes to `src/raster.ts` require compilation.
 
 - `match.js` owns the roster, shared world, damage, spawning and simulation clock. `player.js` owns each human's controls, equipment, soil and combat feedback.
 - `field.js`, `flags.js`, `squad.js` and `ordnance.js` contain collision and navigation, objective rules, bot behaviour and grenade physics.
 - `scenery.js`, `mesh.js`, `models.js` and `scene.js` build the world and animate the models. `lighting.js` shades static meshes and generates the ground shadow map when terrain changes.
 - `graphics.js` handles WebGL 2 and dynamic light sources. `raster.js` also supports the WebAssembly fallback. Both use the same meshes, camera, scene lighting and shadow atlas.
 - `battle.js` handles input, audio events and the game loop. `hud.js` draws markers, maps, effects and scores.
+- `network.js` connects to the same origin at `/match`, keeps the local view up to date and sends controls. `protocol.js` defines the shared frame schema.
+- `server/multiplayer.mjs` manages WebSocket connections and the fixed clock. `server/room.mjs` owns room membership and input processing. `server/snapshot.mjs` selects the shared state and each recipient's private fields.
 - `arsenal.js` contains weapon values and menu silhouettes. `art.js` renders the title and faction emblems. The faction artwork and sky are original generated assets. Licences for bundled fonts are in `dist/vendor/`.
 
-The simulation runs locally in the browser without a multiplayer server. Audio and sensitivity settings persist in local storage.
+The server runs one 60 Hz simulation per active room. Clients receive 20 updates per second, interpolate movement and apply mouse look immediately. The server decides movement, shots, damage, objectives, respawns and soil edits. Joining clients receive all altered cells, followed by ordered edits. Scoreboard totals follow soldier slots across changes of controller. Audio and sensitivity settings persist locally.
 
 ## Local development (VS Code)
 
-Install Node.js 22 or later and Git, then open this repository folder in VS Code. The checked-in browser assets and WebAssembly are ready to run; no dependency installation is necessary for the existing game.
+Install Node.js 22 or later and Git. From a fresh checkout run `npm ci --omit=dev` once for the server dependency. Browser players only need the game link.
 
 ```sh
 npm run dev
 ```
 
-Open http://127.0.0.1:5173 in your browser. Stop the server with Ctrl+C.
+Open http://127.0.0.1:5173 in your browser. This default binds only to the current machine. Stop the server with Ctrl+C. Restart any server left running from v0.2 so the WebSocket endpoint is loaded.
+
+For a trusted local network, use `npm run dev:lan` instead. This explicitly listens on all IPv4 interfaces. Open the LAN address printed in the terminal on both devices. If multiple interfaces are active, open the address for the shared network before copying the invite. The other computer does not need Node.js. Keep the server running for the duration of the match.
+
+This is a development service for private tests. Room codes grant access to whoever has them. There is no public hosting, encrypted transport on the local HTTP server, persistent state or lag compensation. Do not port-forward the development server.
 
 Run the regression suite from the same folder:
 
 ```sh
 npm test
+npm run test:network
 ```
+
+`npm test` includes the offline baseline and in-memory room tests. `npm run test:network` starts a temporary loopback listener and exercises real WebSocket clients, including room isolation and disconnects.
 
 ### Local simulation API
 

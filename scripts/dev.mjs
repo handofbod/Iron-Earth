@@ -3,6 +3,8 @@ import { createReadStream } from 'node:fs'
 import { stat } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { extname, relative, resolve, sep } from 'node:path'
+import { networkInterfaces } from 'node:os'
+import { attachMultiplayer } from '../server/multiplayer.mjs'
 
 const root = fileURLToPath(new URL('../dist/', import.meta.url))
 const port = Number(process.env.PORT || 5173)
@@ -19,7 +21,7 @@ const mime = {
   '.json': 'application/json; charset=utf-8'
 }
 
-createServer(async (req, res) => {
+const server=createServer(async (req, res) => {
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.writeHead(405, { Allow: 'GET, HEAD' }).end()
     return
@@ -47,6 +49,14 @@ createServer(async (req, res) => {
   } catch {
     res.writeHead(404).end()
   }
-}).listen(port, '127.0.0.1', () => {
+})
+const lan=process.argv.includes('--lan')
+const address=lan&&Object.values(networkInterfaces()).flat().find(n=>
+  n.family==='IPv4'&&!n.internal&&/^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(n.address))
+if(lan&&!address)throw Error('No private IPv4 address found for LAN play.')
+const lanOrigin=address&&'http://'+address.address+':'+port
+attachMultiplayer(server,{lanOrigin})
+server.listen(port, lan?'0.0.0.0':'127.0.0.1', () => {
   console.log('Iron Earth: http://127.0.0.1:' + port)
+  if(lanOrigin)console.log('LAN play: '+lanOrigin)
 })

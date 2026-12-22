@@ -1,9 +1,10 @@
 import {art} from './art.js'
-import {weapons,roles,icons,profile,pistols,grenades} from './arsenal.js'
+import {weapons,roles,sides,icons,profile,pistols,grenades} from './arsenal.js'
 import {sound} from './sound.js'
+import {PrivateRoom} from './network.js'
 const $=id=>document.getElementById(id)
 const menu=$('menu'),game=$('game'),book=$('book')
-let side=0, role=0, match=null, previous, loading=false, toastTimer
+let side=0, role=0, match=null, room=null, previous, loading=false, toastTimer
 const settings={sensitivity:1,volume:.65,muted:false}
 try{Object.assign(settings,JSON.parse(localStorage.getItem('iron-earth-audio-v1')||'{}'))}catch{}
 function store(){try{localStorage.setItem('iron-earth-audio-v1',JSON.stringify(settings))}catch{}}
@@ -43,6 +44,7 @@ const rows=roles.map((name,i)=>{
  return b
 })
 function update(){
+ if(room?.code)room.send({type:'loadout',team:side,role})
  $('pistolName').textContent=pistols[side].name
  $('grenadeName').textContent='2 × '+grenades[side]+(side?'s':' grenades')
  menu.classList.toggle('german',!!side)
@@ -63,35 +65,119 @@ $('controls').onclick=$('controls2').onclick=guide
 book.querySelector('button').onclick=closeGuide
 book.onclick=e=>{if(e.target===book)closeGuide()}
 document.addEventListener('keydown',e=>{
+ if($('joinDialog').open||$('shareDialog').open)return
  if(!book.hidden){if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeGuide()}return}
  if(e.repeat||e.ctrlKey||e.metaKey||e.altKey)return
  if(e.code==='KeyM')mute()
  if(e.code==='KeyF')full()
  if(!menu.hidden&&e.code==='Enter'&&document.activeElement===document.body)deploy()
 })
+function roomUI(){
+ const connecting=room&&!room.code
+ $('multiplayer').hidden=!!room?.code
+ $('lobby').hidden=$('pauseRoom').hidden=!room?.code
+ $('host').disabled=$('join').disabled=!!connecting||loading
+ $('deploy').disabled=!!connecting||loading
+ $('deploy').firstElementChild.textContent=loading?'Deploying':connecting?'Connecting':room?'Deploy':'Deploy solo'
+}
+function exitRoom(){
+ room?.close()
+ room=null
+ roomUI()
+}
+function connect(code){
+ if(room||loading)return
+ let partner
+ function lobby({code,other},first){
+   if(first){
+     if(other)side=1-other.team
+     update()
+   }
+   $('roomCode').textContent=$('pauseCode').textContent=code
+   $('occupancy').textContent=other?'2/2':'1/2'
+   $('pausePlayers').textContent=other?'2 players':'1 player'
+   const local=['localhost','127.0.0.1','[::1]'].includes(new URL(room.link).hostname)
+   if(other){
+     $('partner').textContent='Friend · '+sides[other.team]+' / '+roles[other.role]+' · '+(other.deployed?'Deployed':'Choosing kit')
+   }else if(local){
+     const invite=document.createElement('a')
+     invite.href=room.link
+     invite.target='_blank'
+     invite.rel='noopener'
+     invite.textContent='Open a second tab ↗'
+     $('partner').replaceChildren('This device only · ',invite)
+   }else $('partner').textContent='Invite a friend or deploy now with 15 bots.'
+   if(!first&&!!partner!==!!other)toast(other?'A friend joined the room.':'Your friend left the room.')
+   if(other?.deployed&&!partner?.deployed&&!first)toast('Friend deployed · '+sides[other.team])
+   partner=other
+   roomUI()
+ }
+ try{
+   room=new PrivateRoom(code,side,role,lobby,reason=>{leave();toast(reason)})
+   roomUI()
+ }catch{toast('Multiplayer is unavailable. You can still deploy solo.')}
+}
+$('host').onclick=()=>connect()
+$('join').onclick=()=>{
+ $('codeEntry').value=''
+ $('joinDialog').showModal()
+}
+$('joinDialog').querySelector('.close').onclick=()=>$('joinDialog').close()
+$('joinForm').onsubmit=e=>{
+ e.preventDefault()
+ const code=$('codeEntry').value.trim().toUpperCase()
+ $('joinDialog').close()
+ connect(code)
+}
+$('exitRoom').onclick=exitRoom
+$('copyInvite').onclick=$('pauseInvite').onclick=async()=>{
+ const link=room.link
+ try{
+   await navigator.clipboard.writeText(link)
+   toast('Invite link copied.')
+ }catch{
+   // HTTP on a private LAN can lack the clipboard API.
+   $('inviteLink').value=link
+   $('shareDialog').showModal()
+   $('inviteLink').select()
+ }
+}
+$('shareDialog').querySelector('.close').onclick=()=>$('shareDialog').close()
+function acceptInvite(){
+ const code=location.hash.match(/^#join=([a-z0-9]{6})$/i)?.[1]
+ if(!code||room||loading||menu.hidden)return
+ history.replaceState(null,'',location.pathname+location.search)
+ connect(code.toUpperCase())
+}
+window.addEventListener('hashchange',acceptInvite)
+window.addEventListener('pagehide',()=>{if(room)leave()})
 function leave(){
  match?.stop()
+ $('shareDialog').close()
+ exitRoom()
  game.hidden=true;menu.hidden=false;$('pause').hidden=$('result').hidden=$('scores').hidden=true
 }
 async function deploy(){
- if(loading)return
+ if(loading||(room&&!room.code))return
+ const session=room
  loading=true
- $('deploy').disabled=true
- $('deploy').firstElementChild.textContent='Deploying'
+ roomUI()
  sound.start();sound.click()
  try{
   if(!match){
    const {Battle}=await import('./battle.js')
    match=new Battle(settings,toast)
   }
+  if(session!==room)return
   menu.hidden=true;game.hidden=false
-  await match.start(side,role)
+  await match.start(side,role,session)
  }catch(e){
+  if(session!==room)return
   console.error(e)
   leave();toast('Couldn’t start the battlefield. '+(e.message||'Please reload and try again.'))
- }finally{loading=false;$('deploy').disabled=false;$('deploy').firstElementChild.textContent='Deploy'}
+ }finally{loading=false;roomUI()}
 }
 $('deploy').onclick=$('restart').onclick=deploy
 $('return').onclick=$('leave').onclick=leave
 $('resume').onclick=()=>match.resume()
-art();update();sync()
+art();update();sync();acceptInvite()

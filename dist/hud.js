@@ -5,7 +5,7 @@ import {W,D,clamp,cell,visible,bases,trace} from './field.js'
 const gold='#ffcd74',white='#f7f5e9',sky='#91d7ff',red='#ff9679',shade='#0b1015b8'
 export function board(m,live=false){
  const team=t=>`<section class="team" style="--team:${t===m.side?sky:red}"><h4>${sides[t]}<span>${m.match.scores[t]}</span></h4><div>Soldier<span>CAP</span><span>K</span><span>D</span></div>`+
-  m.match.pawns.filter(a=>a.team===t).sort((a,b)=>b.captures-a.captures||b.kills-a.kills).map(a=>`<div class="${a===m.p?'me':''}">${a===m.p?'You':a.name}<span>${a.captures}</span><span>${a.kills}</span><span>${a.deaths}</span></div>`).join('')+'</section>'
+  m.match.pawns.filter(a=>a.team===t).sort((a,b)=>b.captures-a.captures||b.kills-a.kills).map(a=>`<div class="${a===m.p?'me':a.human?'human':''}">${a===m.p?'You':a.human?'★ '+a.name:a.name}<span>${a.captures}</span><span>${a.kills}</span><span>${a.deaths}</span></div>`).join('')+'</section>'
  return (live?'<div class="kicker">Capture the flag &nbsp; / &nbsp; First to '+GOAL+' captures</div>':'')+'<div class="columns'+(live?' live':'')+'">'+team(0)+(live?'<canvas id="plan" width="384" height="608" aria-label="Battlefield map showing both flags, teammates and your position"></canvas>':'')+team(1)+'</div>'
 }
 export class HUD{
