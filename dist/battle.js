@@ -14,7 +14,7 @@ export class Battle{
   this.ready=createRenderer(canvas).then(r=>{this.renderer=r;this.scene=new Scene(r);this.hud=new HUD(r)})
   this.bind()
  }
- async start(side,role,room){
+ async start(side,role,room,mapId){
   this.status='loading';$('loading').hidden=false
   this.touch=coarse()
   $('pause').hidden=$('result').hidden=$('scores').hidden=true
@@ -26,7 +26,7 @@ export class Battle{
   this.network=room?await room.deploy(side,role,event=>{
     if(this.status==='play')this.effect(event)
   }):null
-  this.m=this.network?.player??singlePlayer(side,role,event=>this.effect(event))
+  this.m=this.network?.player??singlePlayer(side,role,event=>this.effect(event),undefined,mapId)
   this.controls=this.network??this.m
   await this.ready
   if(this.status!=='loading')return

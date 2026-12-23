@@ -1,3 +1,4 @@
+import {defaultMap,mapInfo} from './maps.js'
 // Each horizontal cell is one metre square. Its soil surface can move independently
 // of the fixed scenery. Sight, movement and weapon traces all use the same heights.
 export const W=96,D=152,MIN=-3,MAX=3
@@ -90,11 +91,13 @@ function oldVillage(){
   for(let i=0;i<surface.length;i++)surface[i]=fixed[i]||soil[i]
   return {soil,fixed,surface,altered,road,objects,version:0}
 }
-export function makeField(){
+export function makeField(id=defaultMap){
+  const layout=mapInfo(id)
+  if(!layout)throw new RangeError('Unknown battlefield')
   const soil=new Int8Array(W*D),fixed=new Float32Array(W*D),surface=new Float32Array(W*D)
   const altered=new Uint8Array(W*D),road=new Uint8Array(W*D),objects=[],dice=rng(417)
-  const field={soil,fixed,surface,altered,road,objects,version:0}
-  const central=oldVillage()
+  const field={id,soil,fixed,surface,altered,road,objects,version:0}
+  const central=layout.land?null:oldVillage()
   function add(type,x,z,w,d,h,style=0){
     const o={type,x,z,w,d,h,style,seed:dice()*100}
     objects.push(o)
@@ -104,16 +107,27 @@ export function makeField(){
     }
   }
   for(let z=0;z<D;z++)for(let x=0;x<W;x++){
-    const i=cell(x,z),u=x-20,v=z-40
-    const lane=Math.min(Math.abs(u-27.5-1.15*Math.sin((v-35)*.145)),Math.abs(v-35.5-.7*Math.sin(u*.2)))
-    const track=Math.min(Math.abs(x-14-Math.sin(z/18)*2),Math.abs(x-81-Math.cos(z*.085)*1.7),Math.abs(Math.min(z,151-z)-30-.9*Math.sin(x*.15)))
-    road[i]=lane<2.45||track<1.6?2:lane<3.35||track<2.5?1:0
-    if(u>=3&&u<53&&v>=3&&v<69)soil[i]=central.soil[u+v*56]
+    const i=cell(x,z)
+    if(!central&&z>=D/2){
+      const opposite=W*D-1-i
+      road[i]=road[opposite];soil[i]=soil[opposite]
+      continue
+    }
+    if(central){
+      const u=x-20,v=z-40
+      const lane=Math.min(Math.abs(u-27.5-1.15*Math.sin((v-35)*.145)),Math.abs(v-35.5-.7*Math.sin(u*.2)))
+      const track=Math.min(Math.abs(x-14-Math.sin(z/18)*2),Math.abs(x-81-Math.cos(z*.085)*1.7),Math.abs(Math.min(z,151-z)-30-.9*Math.sin(x*.15)))
+      road[i]=lane<2.45||track<1.6?2:lane<3.35||track<2.5?1:0
+      if(u>=3&&u<53&&v>=3&&v<69)soil[i]=central.soil[u+v*56]
+    }else{
+      const [track,h]=layout.land(x,z)
+      road[i]=track;soil[i]=h
+    }
     if(x<2||z<2||x>=W-2||z>=D-2)soil[i]=1+(dice()<.25?1:0)
     if(x===0||z===0||x===W-1||z===D-1)soil[i]=3
     if(protectedCell(x+.5,z+.5)&&!road[i])road[i]=1
   }
-  for(const o of central.objects)add(o.type,o.x+20,o.z+40,o.w,o.d,o.h,o.style)
+  if(central)for(const o of central.objects)add(o.type,o.x+20,o.z+40,o.w,o.d,o.h,o.style)
   for(let s=0;s<2;s++){
    const item=(t,x,z,w,d,h,k=0)=>add(t,s?W-x-w:x,s?D-z-d:z,w,d,h,k)
    const idx=(x,z)=>cell(s?W-1-x:x,s?D-1-z:z)
@@ -121,6 +135,7 @@ export function makeField(){
    item('tent',24,7,6,7,3);item('tent',67,6,6,7,3)
    item('boxes',38,16,2,2,1.52);item('boxes',55,17,2,2,1.48)
    item('bags',42,18,4,1,.98);item('bags',50,18,4,1,.98)
+   if(layout.place){layout.place(item,s);continue}
    item('bags',44,25,3,1,.96);item('bags',50,25,3,1,.96)
    item('bags',44,23,1,2,.96);item('bags',52,23,1,2,.96)
    item('wall',34,22,5,1,1.28);item('wall',59,22,5,1,1.28)
@@ -205,11 +220,10 @@ export function move(map,p,vx,vz,dt,climb=false){
   p.grounded=p.y<=floor+.0001
   if(p.grounded){p.vy=0;p.y=floor}
 }
-const south=[-W,-1,1,W],north=[W,1,-1,-W]
+const steps=[[-W,-1,1,W],[W,1,-1,-W],[-1,-W,W,1],[1,W,-W,-1]]
 const queue=new Uint16Array(W*D),prev=new Int16Array(W*D)
 // Rebuild paths from current surface levels, including player-made trenches.
-export function pathTo(map,start,goal,side=0){
-  const steps=side?north:south
+export function pathTo(map,start,goal,side=0,variation=0){
   let head=0,tail=1,nearest=start,best=Infinity
   const gx=goal%W,gz=Math.floor(goal/W)
   queue[0]=start;prev.fill(-1);prev[start]=start
@@ -217,8 +231,11 @@ export function pathTo(map,start,goal,side=0){
     const i=queue[head++],x=i%W,z=Math.floor(i/W),distance=(gx-x)**2+(gz-z)**2
     if(distance<best){nearest=i;best=distance}
     if(i===goal)break
+    // Vary tie breaks between equally short paths without changing reachability.
+    const band=(Math.abs(gx-x)+Math.abs(gz-z)+variation)>>(2+(variation&1))
+    const order=steps[variation?(variation+band)&3:side]
     for(let k=0;k<4;k++){
-      const j=i+steps[k]
+      const j=i+order[k]
       if(prev[j]!==-1||j%W<2||j%W>=W-2||j<2*W||j>=(D-2)*W)continue
       if(map.fixed[j]>1.02||Math.abs(map.surface[j]-map.surface[i])>1.01)continue
       prev[j]=i;queue[tail++]=j

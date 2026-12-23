@@ -1,12 +1,12 @@
-import {W,rng,makeField} from './field.js'
+import {rng,makeField} from './field.js'
 import {weapons,shortName} from './arsenal.js'
 import {flagsTick,standard,spawnPoint,drop} from './flags.js'
 import {botTick} from './squad.js'
+import {squad,coordinate,reportContact} from './tactics.js'
 import {ordnance} from './ordnance.js'
 import {Player} from './player.js'
 
 const names=[['Walker','Jones','Brooks','Clark','Harris','Davis','Murphy','Turner'],['Weber','Vogel','Krause','Becker','Klein','Fuchs','Fischer','Wolf']]
-const lanes=[47,16,40,79,50,62,32,48]
 const botRoles=[0,2,1,0,1,3,4,0]
 const teamSize=botRoles.length
 
@@ -28,11 +28,11 @@ function roster(humans){
 }
 
 export class Match{
-  constructor({humans,emit=()=>{},seed=Date.now()}){
+  constructor({humans,emit=()=>{},seed=Date.now(),mapId}){
     const roles=roster(humans)
-    this.r=rng(seed);this.emit=emit;this.time=0;this.map=makeField();this.scores=[0,0];this.ended=false
+    this.r=rng(seed);this.emit=emit;this.time=0;this.map=makeField(mapId);this.scores=[0,0];this.ended=false
     this.flags=[standard(0),standard(1)];this.shells=[];this.blasts=[];this.overtime=false
-    this.pawns=[];this.players=new Map();this.bots=[];this.feed=[]
+    this.pawns=[];this.players=new Map();this.bots=[];this.feed=[];this.squads=[squad(),squad()]
     for(let team=0;team<2;team++)for(let slot=0;slot<teamSize;slot++){
       const id=team*teamSize+slot,human=roles.has(id)
       const a={team,id,slot,role:roles.get(id)??botRoles[slot],human,name:names[team][slot],
@@ -70,23 +70,28 @@ export class Match{
     a.frag=player.grenades>0
     a.repath=0
     this.bots.push(a)
+    this.squads[a.team].next=0
   }
   spawn(a){
     const {x,z}=spawnPoint(this,a)
     Object.assign(a,{x,y:0,z,vy:0,grounded:true,hp:a.human?100:65,
       yaw:(a.team?Math.PI:0)+(a.human?Math.atan2((48-x)*(a.team?-1:1),29):0),pitch:-.025,crouch:false,cool:0,step:0,moving:0,flash:0,
       target:null,path:[],repath:0,think:this.r()*.23,dead:0,spawned:this.time,guard:a.human?3.2:1.9,burst:0,
-      lane:(a.team?W-1-lanes[a.slot]:lanes[a.slot])+Math.floor(this.r()*7)-3,lastHit:-10,stuck:0,goal:-1,pistol:false})
+      job:null,waypoint:null,flank:this.r()<.5?-1:1,nextCover:0,holdUntil:-3,lastHit:-10,stuck:0,goal:-1,pistol:false})
+    this.squads[a.team].next=0
     if(a.human)this.players.get(a.id).respawn()
     else {a.frag=true;a.rounds=weapons[a.team][a.role].mag}
   }
   damage(victim,killer,damage,head=false,index=killer.pistol?5:killer.role,origin=killer){
     if(victim.hp<=0||victim.guard>0||(victim.team===killer.team&&!(killer===victim&&index===6))||this.ended)return false
     victim.hp=Math.max(0,victim.hp-damage);victim.lastHit=this.time
+    if(!victim.human&&this.time>=victim.nextCover)victim.repath=0
     this.players.get(victim.id)?.wounded(killer,origin)
     if(killer!==victim)this.players.get(killer.id)?.hitTarget(victim,head)
     if(victim.hp>0)return true
     victim.deaths++
+    reportContact(this,victim.team,victim)
+    this.squads[victim.team].next=0
     if(killer!==victim)killer.kills++
     drop(this,victim)
     victim.dead=victim.human?3.4:6.4+this.r()*2.2;victim.target=null;victim.flash=0;victim.spawnIn=victim.dead
@@ -99,6 +104,7 @@ export class Match{
     this.time+=dt
     while(this.blasts.length&&this.time-this.blasts[0].time>.87)this.blasts.shift()
     ordnance(this,dt)
+    coordinate(this,0);coordinate(this,1)
     for(const a of this.pawns){
       const player=this.players.get(a.id)
       if(a.hp<=0){
@@ -116,7 +122,7 @@ export class Match{
 }
 
 // The offline game chooses one perspective. Match itself has no local player.
-export function singlePlayer(team,role,emit,seed){
-  const match=new Match({humans:[{team,role}],emit,seed})
+export function singlePlayer(team,role,emit,seed,mapId){
+  const match=new Match({humans:[{team,role}],emit,seed,mapId})
   return match.players.get(team*teamSize)
 }

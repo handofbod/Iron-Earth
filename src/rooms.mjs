@@ -104,6 +104,44 @@ assert.equal(room.match.map.version,0)
 assert.equal(room.match.bots.length,15)
 console.log('Room ownership, input validation, late join, terrain, private state, AI takeover and fresh rounds passed')
 
+// Room members share a layout even if the guest deploys first or joins mid-round.
+{
+  const room=new Room('MAP123','orchard'),host=member(),guest=member()
+  room.join(host,0,0)
+  room.join(guest,1,0)
+  const choose=(peer,mapId)=>room.receive(peer,{type:'map',mapId})
+  assert.ok(host.last('lobby').canChooseMap)
+  assert.equal(guest.last('lobby').canChooseMap,false)
+  choose(guest,'village')
+  choose(host,'missing')
+  assert.equal(room.mapId,'orchard')
+  choose(host,'redoubt')
+  assert.equal(guest.last('lobby').mapId,'redoubt')
+  room.deploy(guest,1,0)
+  assert.equal(host.last('lobby').canChooseMap,false)
+  choose(host,'village')
+  assert.equal(room.mapId,'redoubt')
+  const map=room.match.map
+  assert.equal(map.id,'redoubt')
+  const crater=map.soil.indexOf(-2)
+  assert.ok(crater>=0)
+  map.soil[crater]=map.surface[crater]=-1
+  map.altered[crater]=1
+  map.version++
+  room.deploy(host,0,0)
+  const view=new NetworkView(host.last('state'),()=>{})
+  assert.equal(view.player.match.map.id,'redoubt')
+  assert.deepEqual(view.player.match.map.surface,map.surface)
+  room.match.ended=true
+  room.step()
+  room.leave(host)
+  assert.equal(guest.last('lobby').canChooseMap,true)
+  room.deploy(guest,1,0)
+  assert.equal(room.match.map.id,'redoubt')
+  assert.equal(room.match.map.surface[crater],-2)
+}
+console.log('Host map selection, first deployment lock, late terrain and rematch reset passed')
+
 // Run a shot, a carrier death and a respawn through the same frames the browsers consume.
 {
   const duel=new Room('DUEL12')

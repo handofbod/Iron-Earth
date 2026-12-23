@@ -20,7 +20,6 @@
  <symbol id="muted" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M2 9H6L12 4V20L6 15H2Z"/><path d="M16 9L22 15M22 9L16 15"/></symbol>
  <symbol id="expand" viewBox="0 0 24 24"><path d="M3 10V4H9M15 4H21V10M21 14V20H15M9 20H3V14"/></symbol>
  <symbol id="contract" viewBox="0 0 24 24"><path d="M9 3V9H3M21 9H15V3M15 21V15H21M3 15H9V21"/></symbol>
- <symbol id="pin" viewBox="0 0 24 24"><path d="M20 10Q20 15 12 22Q4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.7"/></symbol>
  <symbol id="close" viewBox="0 0 24 24"><path d="M5 5L19 19 M5 19L19 5"/></symbol>
  <symbol id="check" viewBox="0 0 24 24"><path d="M4 12L10 18L21 5" stroke-width="3.5"/></symbol>
  <symbol id="rifle" viewBox="0 0 32 32"><path d="M3 14L16 6L29 14V20L16 12L3 20ZM3 23L16 15L29 23V28L16 20L3 28Z" fill="currentColor" stroke="none"/></symbol>
@@ -70,15 +69,15 @@
       <button id="join" class="roomButton"><svg><use href="#enter"/></svg>Join game</button>
     </div>
   </div>
-  <aside class="location">
-    <div><svg><use href="#pin"/></svg>Sainte-Mère-Église</div>
-    <p>Capture the flag <b>/</b> 8 vs 8</p>
-  </aside>
+  <button id="mapButton" aria-haspopup="dialog">
+    <canvas id="mapThumb" width="144" height="228" aria-hidden="true"></canvas>
+    <span><span id="mapAction"></span><strong id="mapName"></strong><small>Capture the flag <b>/</b> 8 vs 8</small></span>
+  </button>
 </main>
 <div id="game" hidden>
   <canvas id="world" tabindex="-1" aria-label="First-person battlefield"></canvas>
   <canvas id="hud" aria-hidden="true"></canvas>
-  <div id="loading" class="overlay" hidden><div class="kicker">Deploying to Sainte-Mère-Église…</div></div>
+  <div id="loading" class="overlay" hidden><div class="kicker"></div></div>
   <div id="touch" hidden>
     <div id="stick"><i></i></div>
     <button data-act="sidearm">Pistol</button><button data-act="grenade">Frag</button>
@@ -123,6 +122,12 @@
     <label>Sound volume <input id="level" type="range" min="0" max="100" value="65"><output id="levelOut">65%</output></label>
   </section>
 </div>
+<dialog id="mapDialog" class="dialog" aria-labelledby="mapTitle">
+  <button class="close" aria-label="Cancel"><svg><use href="#close"/></svg></button>
+  <div class="kicker">Normandy &nbsp; / &nbsp; 8 vs 8</div>
+  <h3 id="mapTitle">Select map</h3>
+  <div id="maps"></div>
+</dialog>
 <dialog id="joinDialog" class="dialog small" aria-labelledby="joinTitle">
   <button class="close" aria-label="Cancel"><svg><use href="#close"/></svg></button>
   <div class="kicker">Private match</div>

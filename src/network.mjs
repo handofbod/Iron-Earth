@@ -35,21 +35,33 @@ async function connect(origin='http://'+host){
 
 try{
   await assert.rejects(connect('http://invalid.example'),/403/)
-  const create={type:'create',team:0,role:4,version:PROTOCOL}
+  const create={type:'create',team:0,role:4,version:PROTOCOL,mapId:'orchard'}
+  const invalid=await connect()
+  invalid.send({...create,mapId:'unknown'})
+  assert.match((await invalid.next('error')).reason,/battlefield/)
+  assert.equal(rooms.size,0)
   const a=await connect()
   a.send(create)
-  const {code}=await a.next('lobby')
+  const {code,mapId,canChooseMap}=await a.next('lobby')
   assert.equal(code.length,6)
+  assert.equal(mapId,'orchard')
+  assert.equal(canChooseMap,true)
+  a.send({type:'map',mapId:'redoubt'})
+  assert.equal((await a.next('lobby')).mapId,'redoubt')
   a.send({type:'deploy',team:0,role:4})
   const initial=await a.next('state')
+  assert.equal(initial.mapId,'redoubt')
   assert.equal(initial.pawns.length,16)
   assert.equal(initial.terrain.length,0)
   const b=await connect()
-  const join={type:'join',team:1,role:0,code,version:PROTOCOL}
+  const join={type:'join',team:1,role:0,code,version:PROTOCOL,mapId:'village'}
   b.send(join)
-  await b.next('lobby',m=>m.other.deployed)
+  const lobby=await b.next('lobby',m=>m.other.deployed)
+  assert.equal(lobby.mapId,initial.mapId)
+  assert.equal(lobby.canChooseMap,false)
   b.send({type:'deploy',team:1,role:0})
   const guest=await b.next('state')
+  assert.equal(guest.mapId,initial.mapId)
   assert.notEqual(initial.id,guest.id)
   const third=await connect()
   third.send(join)

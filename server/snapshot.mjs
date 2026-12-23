@@ -22,6 +22,7 @@ export function playerFrame(world,player,ack,events,initial=false){
   }
   if(initial){
     const {altered,soil}=player.match.map
+    message.mapId=player.match.map.id
     message.terrain=[]
     for(let i=0;i<altered.length;i++)if(altered[i])message.terrain.push([i,soil[i]])
   }

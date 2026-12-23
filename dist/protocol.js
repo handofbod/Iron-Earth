@@ -1,5 +1,5 @@
 // Both endpoints import this schema. Bump the version when changing field order.
-export const PROTOCOL=1
+export const PROTOCOL=2
 export const TICK_RATE=60
 export const SNAPSHOT_RATE=20
 export const CODE_LENGTH=6

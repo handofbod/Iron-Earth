@@ -2,9 +2,17 @@ import {art} from './art.js'
 import {weapons,roles,sides,icons,profile,pistols,grenades} from './arsenal.js'
 import {sound} from './sound.js'
 import {PrivateRoom} from './network.js'
+import {defaultMap} from './maps.js'
+import {mapMenu} from './map-menu.js'
 const $=id=>document.getElementById(id)
 const menu=$('menu'),game=$('game'),book=$('book')
 let side=0, role=0, match=null, room=null, previous, loading=false, toastTimer
+let selectedMap=defaultMap
+const showMap=mapMenu(id=>{
+  sound.click()
+  if(room)room.send({type:'map',mapId:id})
+  else {selectedMap=id;roomUI()}
+})
 const settings={sensitivity:1,volume:.65,muted:false}
 try{Object.assign(settings,JSON.parse(localStorage.getItem('iron-earth-audio-v1')||'{}'))}catch{}
 function store(){try{localStorage.setItem('iron-earth-audio-v1',JSON.stringify(settings))}catch{}}
@@ -65,7 +73,7 @@ $('controls').onclick=$('controls2').onclick=guide
 book.querySelector('button').onclick=closeGuide
 book.onclick=e=>{if(e.target===book)closeGuide()}
 document.addEventListener('keydown',e=>{
- if($('joinDialog').open||$('shareDialog').open)return
+ if($('joinDialog').open||$('shareDialog').open||$('mapDialog').open)return
  if(!book.hidden){if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeGuide()}return}
  if(e.repeat||e.ctrlKey||e.metaKey||e.altKey)return
  if(e.code==='KeyM')mute()
@@ -74,6 +82,7 @@ document.addEventListener('keydown',e=>{
 })
 function roomUI(){
  const connecting=room&&!room.code
+ showMap(room?.mapId??selectedMap,!loading&&(!room||room.canChooseMap))
  $('multiplayer').hidden=!!room?.code
  $('lobby').hidden=$('pauseRoom').hidden=!room?.code
  $('host').disabled=$('join').disabled=!!connecting||loading
@@ -89,6 +98,7 @@ function connect(code){
  if(room||loading)return
  let partner
  function lobby({code,other},first){
+   if(room.canChooseMap)selectedMap=room.mapId
    if(first){
      if(other)side=1-other.team
      update()
@@ -113,7 +123,7 @@ function connect(code){
    roomUI()
  }
  try{
-   room=new PrivateRoom(code,side,role,lobby,reason=>{leave();toast(reason)})
+   room=new PrivateRoom(code,side,role,lobby,reason=>{leave();toast(reason)},selectedMap)
    roomUI()
  }catch{toast('Multiplayer is unavailable. You can still deploy solo.')}
 }
@@ -170,7 +180,7 @@ async function deploy(){
   }
   if(session!==room)return
   menu.hidden=true;game.hidden=false
-  await match.start(side,role,session)
+  await match.start(side,role,session,selectedMap)
  }catch(e){
   if(session!==room)return
   console.error(e)
@@ -180,4 +190,4 @@ async function deploy(){
 $('deploy').onclick=$('restart').onclick=deploy
 $('return').onclick=$('leave').onclick=leave
 $('resume').onclick=()=>match.resume()
-art();update();sync();acceptInvite()
+art();update();sync();roomUI();acceptInvite()

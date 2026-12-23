@@ -1,6 +1,7 @@
 import {Match,validLoadout} from '../dist/match.js'
 import {SNAPSHOT_RATE,TICK_RATE} from '../dist/protocol.js'
 import {playerFrame,worldFrame} from './snapshot.mjs'
+import {defaultMap,mapInfo} from '../dist/maps.js'
 
 const held=['sprint','crouch','jump','right','fire']
 const edges=['tap','altTap','reload','prime','release']
@@ -23,17 +24,21 @@ function validInput(input){
 }
 
 export class Room{
-  constructor(code){
+  constructor(code,mapId=defaultMap){
     this.code=code
+    this.mapId=mapId
     this.members=new Set()
     this.match=null
     this.events=[]
     this.tick=0
   }
+  canChooseMap(peer){
+    return !this.match&&this.members.values().next().value===peer
+  }
   lobby(){
     for(const peer of this.members){
       const other=[...this.members].find(p=>p!==peer)
-      peer.send({type:'lobby',code:this.code,other:other?{
+      peer.send({type:'lobby',code:this.code,mapId:this.mapId,canChooseMap:this.canChooseMap(peer),other:other?{
         team:other.team,role:other.role,deployed:!!other.player
       }:null})
     }
@@ -55,7 +60,7 @@ export class Room{
   deploy(peer,team,role){
     if(peer.player||!validLoadout(team,role))return 'Invalid deployment.'
     if(!this.match){
-      this.match=new Match({humans:[],emit:event=>this.events.push(event)})
+      this.match=new Match({humans:[],mapId:this.mapId,emit:event=>this.events.push(event)})
       this.tick=0
     }
     const player=this.match.addHuman(team,role)
@@ -67,6 +72,13 @@ export class Room{
   }
   receive(peer,message){
     const {type,team,role,seq,input}=message
+    if(type==='map'){
+      if(this.canChooseMap(peer)&&mapInfo(message.mapId)){
+        this.mapId=message.mapId
+        this.lobby()
+      }
+      return
+    }
     if(type==='deploy')return this.deploy(peer,team,role)
     if(type==='loadout'&&!peer.player&&validLoadout(team,role)){
       peer.team=team

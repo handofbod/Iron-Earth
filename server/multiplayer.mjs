@@ -2,6 +2,7 @@ import {randomInt} from 'node:crypto'
 import {WebSocketServer,WebSocket} from 'ws'
 import {CODE_LENGTH,PROTOCOL,TICK_RATE} from '../dist/protocol.js'
 import {Room} from './room.mjs'
+import {mapInfo} from '../dist/maps.js'
 
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const newCode=()=>Array.from({length:CODE_LENGTH},()=>alphabet[randomInt(alphabet.length)]).join('')
@@ -63,10 +64,11 @@ export function attachMultiplayer(server,{lanOrigin}={}){
       if(version!==PROTOCOL)return reject('Different game version. Refresh the page.')
       let room
       if(type==='create'){
+        if(!mapInfo(message.mapId))return reject('Unknown battlefield.')
         if(rooms.size>=16)return reject('Server is full. Try again later.')
         let key
         do{key=newCode()}while(rooms.has(key))
-        room=new Room(key)
+        room=new Room(key,message.mapId)
       }else if(type==='join')room=rooms.get(code)
       if(!room)return reject('Room not found. Check the code or ask for a new invite.')
       const error=room.join(peer,team,role)

@@ -1,6 +1,18 @@
 # Iron Earth • Normandy 1944
 
-A browser FPS set in a fictionalised Normandy village. **Deploy solo** starts the original offline 8 vs 8 game with one player, seven friendly bots and eight opposing bots. **Host multiplayer** creates a private room for two browsers on the same development server.
+A browser FPS set in fictionalised Normandy battlefields. **Deploy solo** starts an offline 8 vs 8 game with one player, seven friendly bots and eight opposing bots. **Host multiplayer** creates a private room for two browsers on the same development server.
+
+## Choosing a battlefield
+
+Use **Select map** on the deployment screen to preview and choose a map. Each preview shows the starting terrain, cover and flag posts. All three maps are 96 × 152 metres and support digging, building and capture the flag.
+
+| Map | Terrain |
+| --- | --- |
+| Sainte-Mère-Église | The original village, with a church, intersecting streets and long flanking routes |
+| Les Vergers | Windmills, orchards, hedgerows and drainage ditches between farmsteads |
+| La Redoute | Staggered firing trenches, shell craters and solid concrete bunkers |
+
+In a private room, the host can change maps until either player deploys. Guests automatically use the room's map. A late join includes all terrain edits. **Play again** keeps the map and resets the terrain.
 
 ## Private matches
 
@@ -15,7 +27,9 @@ A browser FPS set in a fictionalised Normandy village. **Deploy solo** starts th
 
 Take the enemy flag by approaching it and carry it to your flag post. Your own flag must be home to score. A dead carrier drops the flag. An owner can touch it to return it, an opponent can pick it up again, and an unattended flag returns automatically after 25 seconds. The first team to three captures wins. The team in the lead after 12 minutes also wins. A tie goes to sudden death. Kills do not score.
 
-The 96 × 152 metre map has a central village, roads, flanking lanes, farms, hedges, stone walls, trenches and two rear camps. Every soldier spawns at a random clear spot inside their team's 34 × 10 metre camp. Spawn protection for the player lasts 3.2 seconds and ends early on firing, throwing a grenade or taking a flag. Blue markers indicate your side. Red markers indicate opponents. The large map shows the current position of both flags.
+Every soldier spawns at a random clear spot inside their team's 34 × 10 metre camp. Spawn protection for the player lasts 3.2 seconds and ends early on firing, throwing a grenade or taking a flag. Blue markers indicate your side. Red markers indicate opponents. The large map shows the current position of both flags.
+
+Bots rotate patrol duty, reinforce threatened flags and assign escorts and recovery teams as flags move. They share recent sightings and casualty locations. Advancing bots favour cover and spread out to avoid crowded or recently contested approaches. A wounded bot can seek cover. The same map can play differently from round to round.
 
 ## Controls
 
@@ -42,7 +56,8 @@ The soil surface is mutable from three metres below the field to three above it.
 Serving the static files in `dist/` over HTTP or HTTPS supports solo play without external runtime dependencies. Multiplayer also needs the Node.js server and its `ws` package. Only changes to `src/raster.ts` require compilation.
 
 - `match.js` owns the roster, shared world, damage, spawning and simulation clock. `player.js` owns each human's controls, equipment, soil and combat feedback.
-- `field.js`, `flags.js`, `squad.js` and `ordnance.js` contain collision and navigation, objective rules, bot behaviour and grenade physics.
+- `maps.js` describes the battlefields. `field.js` builds the grid and handles collision and routing. `map-menu.js` draws previews from that grid.
+- `flags.js` handles objective rules, `tactics.js` assigns duties and waypoints, `squad.js` runs bot movement and combat, and `ordnance.js` handles grenades.
 - `scenery.js`, `mesh.js`, `models.js` and `scene.js` build the world and animate the models. `lighting.js` shades static meshes and generates the ground shadow map when terrain changes.
 - `graphics.js` handles WebGL 2 and dynamic light sources. `raster.js` also supports the WebAssembly fallback. Both use the same meshes, camera, scene lighting and shadow atlas.
 - `battle.js` handles input, audio events and the game loop. `hud.js` draws markers, maps, effects and scores.
@@ -60,7 +75,7 @@ Install Node.js 22 or later and Git. From a fresh checkout run `npm ci --omit=de
 npm run dev
 ```
 
-Open http://127.0.0.1:5173 in your browser. This default binds only to the current machine. Stop the server with Ctrl+C. Restart any server left running from v0.2 so the WebSocket endpoint is loaded.
+Open http://127.0.0.1:5173 in your browser. This default binds only to the current machine. Stop the server with Ctrl+C. Restart an older server and refresh both browsers after updating the multiplayer protocol.
 
 For a trusted local network, use `npm run dev:lan` instead. This explicitly listens on all IPv4 interfaces. Open the LAN address printed in the terminal on both devices. If multiple interfaces are active, open the address for the shared network before copying the invite. The other computer does not need Node.js. Keep the server running for the duration of the match.
 
@@ -73,17 +88,18 @@ npm test
 npm run test:network
 ```
 
-`npm test` includes the offline baseline and in-memory room tests. `npm run test:network` starts a temporary loopback listener and exercises real WebSocket clients, including room isolation and disconnects.
+`npm test` includes the offline baseline, seeded rounds on every map, patrol and contact checks, and in-memory room tests. `npm run test:network` starts a temporary loopback listener and exercises real WebSocket clients, including map selection, room isolation and disconnects.
 
 ### Local simulation API
 
-`singlePlayer(team, role, emit, seed)` returns the offline player controller. Its `p` is the soldier in the world and its `match` is the shared simulation. To run two controllers in Node, use the same simulation directly.
+`singlePlayer(team, role, emit, seed, mapId)` returns the offline player controller. Its `p` is the soldier in the world and its `match` is the shared simulation. The optional `mapId` is `village` (default), `orchard` or `redoubt`. To run two controllers in Node, use the same simulation directly.
 
 ```js
 import {Match} from './dist/match.js'
 
 const match = new Match({
   seed: 452,
+  mapId: 'orchard',
   humans: [{team: 0, slot: 0, role: 4}, {team: 1, slot: 0, role: 0}]
 })
 match.tick(1 / 60, {

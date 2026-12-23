@@ -37,9 +37,10 @@ export class Scene{
  load(m){
    const r=this.r
    r.ptr=this.base
-   if(!this.objects){
+   if(this.mapId!==m.match.map.id||!this.objects){
      const src=lightScene(scenery(m.match.map).finish(),m.match.map)
      this.objects=partition(src,r)
+     this.mapId=m.match.map.id
      this.objectsEnd=r.ptr
    }else r.ptr=this.objectsEnd
    this.weapons=[weapon(m.side,m.p.role),pistol(m.side)].map(g=>{

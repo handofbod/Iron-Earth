@@ -7,9 +7,10 @@ const SLATE=[0x5d6466,0x865440,0x626266,0x57534a]
 const palette=[0x718044,0x5c6d39,0x75854a,0x617042,0x859356]
 export function terrain(m,x0=0,z0=0,x1=W,z1=D){
  const geo=new Mesh(),r=rng(843)
+ const grass=m.id==='redoubt'?0x97825d:m.id==='orchard'?0x82954a:0x92944e
  for(let z=z0;z<z1;z++)for(let x=x0;x<x1;x++){
    const i=cell(x,z),a=m.altered[i],road=m.road[i],y=m.soil[i],v=r()
-   let c=road===2?0xb6a182:road?0x9f945e:0x92944e,tex=road===2?3:road?2:1
+   let c=road===2?0xb6a182:road?0x9f945e:grass,tex=road===2?3:road?2:1
    if(a||y!==0){tex=y>0?5:4;c=y>0?0x886644:y<0?0x785639:0x92714b}
    const biome=1+.066*Math.sin(x*.43+z*.2)+.042*Math.sin(.81*z-x*.2)
    const colour=tint(c,(.955+v*.09)*(road?1:biome))
@@ -41,7 +42,7 @@ export function verge(m,x0=0,z0=0,x1=W,z1=D){
      mesh.triangle([x-k,.012,z],[x+k,.009,z-.02],[x,.009,z+k],tint(0x837662,.75+a*.55))
      if(a<.78)continue
    }
-   const size=(.07+q*.27)*(m.road[j]?.41:1)
+   const size=(.07+q*.27)*(m.road[j]?.41:m.id==='redoubt'?.45:1)
    const col=tint(t<.45?0xa4a14e:0x868b43,.78+v*.47)
    for(let b=0;b<3;b++){
      const dx=Math.sin(a*6+b)*.056,dz=Math.cos(a*6+b)*.065
@@ -195,9 +196,50 @@ function tank(g,x,z){
  g.box(x,1.72,z-1.372,.08,.21,.06,0xaca78d)
  g.box(x,1.72,z-1.374,.26,.071,.06,0xaca78d)
 }
+function mill(g,x,z,h,side){
+ const f=side?-1:1
+ g.box(x,h/2,z,6,h,6,0xd2bc98,8)
+ g.box(x,.34,z,6.15,.72,6.15,0x82735e,8)
+ g.box(x,h-.22,z,6.32,.44,6.32,0x554334,7)
+ for(const s of [-1,1]){
+   g.triangle([x-3.4,h,z+s*3.4],[x+3.4,h,z+s*3.4],[x,h+3.7,z],0x615a52,9)
+   g.triangle([x+s*3.4,h,z-3.4],[x+s*3.4,h,z+3.4],[x,h+3.7,z],0x4a4741,9)
+   g.box(x,1.24,z+s*3.02,1.55,2.48,.1,0x483529,7)
+   for(const y of [4.2,7.4]){
+     g.box(x+s*3.02,y,z,.1,1.56,.94,0x302b22)
+     g.box(x+s*3.09,y-.79,z,.21,.14,1.25,0x7c6950)
+   }
+ }
+ const ax=z+3.74*f
+ g.rod([x,h-1,z+2.98*f],[x,h-1,ax+.34*f],.41,.31,0x413831,10,7)
+ for(let i=0;i<4;i++){
+   const angle=.54+i*Math.PI/2,dx=Math.cos(angle),dy=Math.sin(angle)
+   const at=(u,v)=>[x+u*dx-v*dy,h-1+u*dy+v*dx,ax]
+   g.rod(at(0,0),at(7.1,0),.14,.09,0x483628,5,7)
+   g.quad(at(2,0),at(7,0),at(7,1.24),at(2,1.24),0xd9c6a1,11)
+   g.rod(at(2,1.24),at(7,1.24),.065,.065,0x61472e,4)
+   for(let j=2;j<=7;j++)g.rod(at(j,0),at(j,1.24),.047,.047,0x715538,4)
+ }
+}
+function bunker(g,x,z,w,d,h){
+ g.box(x,h/2,z,w,h,d,0x8a8679,6)
+ g.box(x,h-.39,z,w+.34,.78,d+.34,0x67675d,6)
+ g.box(x,h-.07,z,w+.48,.17,d+.48,0x979179,6)
+ for(const s of [-1,1]){
+   const face=z+s*d/2
+   g.box(x,h-1.21,face,w*.67,.55,.08,0x302d25)
+   g.box(x,h-1.21,face+s*.05,w*.59,.31,.06,0x151917)
+   g.box(x,h-1.21,face+s*.1,.25,.57,.14,0x666558)
+   for(const t of [-1,1])g.box(x+t*(w/2-.4),1,face,.78,2,.3,0x746f5d,6)
+   g.box(x+s*w/2,1.1,z,.12,2.2,1.48,0x46483c,10)
+   for(const y of [.36,1.74])g.box(x+s*(w/2+.06),y,z,.11,.14,1.48,0x262b27,10)
+ }
+}
 function prop(g,o,r){
  const {type,x,z,w,d,h}=o,px=x+w*.5,pz=z+d*.5
  switch(type){
+ case 'mill':mill(g,px,pz,h,o.style);break
+ case 'bunker':bunker(g,px,pz,w,d,h);break
  case 'tree':tree(g,px,pz,h,r);break
  case 'hedge':
    g.box(px,.65,pz,w,1.26,.82,0x46512e,11)

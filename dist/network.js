@@ -5,7 +5,7 @@ import {PROTOCOL,SNAPSHOT_RATE,TICK_RATE,pawnFields} from './protocol.js'
 // A display copy. The browser never steps an online Match or resolves a hit.
 export class NetworkView{
   constructor(state,send){
-    const match={map:makeField(),players:new Map(),pawns:state.pawns.map((_,id)=>({id}))}
+    const match={map:makeField(state.mapId),players:new Map(),pawns:state.pawns.map((_,id)=>({id}))}
     const p=match.pawns[state.id]
     this.player=new Player(match,p)
     match.players.set(p.id,this.player)
@@ -99,13 +99,13 @@ export class NetworkView{
 }
 
 export class PrivateRoom{
-  constructor(code,team,role,onLobby,onClose){
+  constructor(code,team,role,onLobby,onClose,mapId){
     const url=new URL('/match',location.href)
     url.protocol=location.protocol==='https:'?'wss:':'ws:'
     const socket=this.socket=new WebSocket(url)
     this.onClose=onClose
     this.watch()
-    socket.onopen=()=>this.send({type:code?'join':'create',version:PROTOCOL,code,team,role})
+    socket.onopen=()=>this.send({type:code?'join':'create',version:PROTOCOL,code,team,role,mapId:code?undefined:mapId})
     socket.onclose=()=>this.fail('Connection lost. Check that the multiplayer server is running.')
     socket.onmessage=event=>{
       if(this.closed)return
@@ -115,6 +115,8 @@ export class PrivateRoom{
         if(!this.pending)clearTimeout(this.timeout)
         const first=!this.code
         this.code=msg.code
+        this.mapId=msg.mapId
+        this.canChooseMap=msg.canChooseMap
         this.inviteCode=msg.other?null:msg.code
         this.link=new URL(location.pathname+'#join='+msg.code,msg.inviteOrigin||location.origin).href
         onLobby(msg,first)

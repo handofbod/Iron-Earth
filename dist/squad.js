@@ -1,5 +1,5 @@
-import {W,D,cell,move,pathTo,visible,clamp} from './field.js'
-import {orders} from './flags.js'
+import {W,cell,move,pathTo,visible,clamp} from './field.js'
+import {orders,reportContact} from './tactics.js'
 import {launch} from './ordnance.js'
 import {weapons,pistols} from './arsenal.js'
 const dist=(a,b)=>Math.hypot(b.x-a.x,b.z-a.z)
@@ -40,22 +40,26 @@ export function botTick(m,a,dt){
       if(b.team===a.team||b.hp<=0||b.guard>0)continue
       const d=dist(a,b)
       if(d>(b.human?34:26))continue
-      const priority=d*(home.carrier===b?.45:1)
+      const priority=d*(home.carrier===b?.45:1)*(a.target===b?.83:1)
       if(priority<best&&visible(m.map,a,b)){chosen=b;best=priority}
     }
-    if(a.target!==chosen){a.cool=Math.max(a.cool,.46+r()*.49);a.burst=0}
+    if(a.target!==chosen){
+      a.cool=Math.max(a.cool,.46+r()*.49);a.burst=0
+      // Switching targets repeatedly must not keep a soldier rooted in place.
+      if(chosen&&m.time-a.holdUntil>2)a.holdUntil=m.time+.35+r()*(a.role===3?2.5:1.25)
+    }
+    if(chosen)reportContact(m,a.team,chosen)
     a.target=chosen
   }
   const b=a.target
-  const chase=a.slot===2||a.slot===6||a.slot===7
-  const moving=carrying||!b||a.slot===1||a.slot===3||a.slot===4||a.slot===6||(!home.home&&chase)||dist(a,flag)<12
+  const moving=carrying||!b||m.time>=a.holdUntil||m.time-a.lastHit<1||a.job==='recover'||dist(a,flag)<12
   let vx=0,vz=0
   if(b){
     const d=dist(a,b)
     a.yaw=Math.atan2(b.x-a.x,a.z-b.z)
     if(a.cool<=0&&visible(m.map,a,b))fire(m,a,b,d)
     if(!moving){
-      const strafe=Math.sin(m.time*1.35+a.id*18)
+      const strafe=a.flank*Math.sin((a.holdUntil-m.time)*2.6)
       const advance=d>22?1.56:d<3?-.75:0
       vx=Math.cos(a.yaw)*strafe*.88+Math.sin(a.yaw)*advance
       vz=Math.sin(a.yaw)*strafe*.88-Math.cos(a.yaw)*advance
@@ -66,17 +70,23 @@ export function botTick(m,a,dt){
     if(a.repath<=0){
       const point=orders(m,a),goal=cell(point.x,point.z)
       if(a.goal!==goal||a.version!==m.map.version||a.stuck>.38||!a.path.length){
-        a.path=pathTo(m.map,cell(a.x,a.z),goal,a.team);a.goal=goal;a.version=m.map.version
+        a.path=pathTo(m.map,cell(a.x,a.z),goal,a.team,1+Math.floor(r()*255))
+        a.goal=goal;a.version=m.map.version;a.stuck=0
       }
-      a.repath=(point.carrier||point.hp? .5:1.02)+r()*.42
+      const tracking=a.job==='escort'||point.carrier||point.hp
+      a.repath=(tracking?.42:.83)+r()*.3
     }
     if(a.path.length){
-      let next=a.path.at(-1)
+      const next=a.path.at(-1)
       const dx=next%W+.5-a.x,dz=Math.floor(next/W)+.5-a.z,d=Math.hypot(dx,dz)
-      if(d<.13)a.path.pop()
       const speed=carrying?5.95:b?4.36:5.15
+      if(d<=speed*dt){
+        a.path.pop()
+        if(!a.path.length)a.repath=Math.min(a.repath,.15)
+      }
       if(d>.01){
-        vx=dx/d*speed;vz=dz/d*speed
+        const pace=Math.min(speed,d/dt)
+        vx=dx/d*pace;vz=dz/d*pace
         if(!b){
           const angle=Math.atan2(dx,-dz)-a.yaw
           a.yaw+=Math.atan2(Math.sin(angle),Math.cos(angle))*Math.min(1,dt*13)

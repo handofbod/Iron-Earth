@@ -22,7 +22,8 @@ export function spawnPoint(m,a){
 }
 function report(m,kind,team,actor){
   m.notice={kind,team,actorId:actor?.id,until:m.time+2.6}
-  for(const b of m.bots)b.repath=m.r()*.18
+  for(const group of m.squads)group.next=0
+  for(const b of m.bots){b.waypoint=null;b.repath=m.r()*.18}
   m.emit({type:'flag',...m.notice})
 }
 function reset(flag){Object.assign(flag,standard(flag.team))}
@@ -60,7 +61,7 @@ export function flagsTick(m){
     const grab=m.pawns.find(a=>a.team!==f.team&&canReach(m,a,f,1.95))
     if(grab){
       f.home=false;f.carrier=grab;f.x=grab.x;f.z=grab.z;f.backAt=0
-      grab.guard=0;grab.lane=0;grab.repath=0
+      grab.guard=0;grab.repath=0
       report(m,'take',f.team,grab)
     }
   }
@@ -72,23 +73,6 @@ export function flagsTick(m){
     report(m,'score',a.team,a)
     if(m.scores[a.team]>=GOAL||m.overtime)m.ended=true
   }
-}
-// Each wave mixes raiders, escorts and defenders. Reassign them as flags move.
-export function orders(m,a){
-  const home=m.flags[a.team],flag=m.flags[1-a.team],base=bases[a.team],s=a.team?1:-1
-  if(flag.carrier===a)return base
-  if(!home.home&&(a.slot===6||a.slot===7||a.slot===2||near(home,a)<16))return home
-  if(!flag.home&&!flag.carrier&&near(flag,a)<39)return flag
-  if(a.slot===7)return {x:base.x+6*s,z:base.z+6*s}
-  if(a.slot===6&&home.home&&m.time-a.spawned<12)return {x:base.x-9*s,z:base.z+22*s}
-  if(flag.carrier)return flag.carrier
-  if(a.lane){
-    const progress=a.team?a.z:D-a.z
-    if(progress<64)return {x:a.lane,z:a.team?66:86}
-    if(progress<86)return {x:a.lane,z:a.team?88:64}
-    a.lane=0
-  }
-  return flag
 }
 // Only the viewing player can decide which soldier is "You".
 export function noticeText(player){
