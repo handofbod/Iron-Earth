@@ -1,5 +1,5 @@
 import {rng,makeField} from './field.js'
-import {weapons,shortName} from './arsenal.js'
+import {weapons,shortName,PISTOL,FRAG,GUNNER} from './arsenal.js'
 import {flagsTick,standard,spawnPoint,drop} from './flags.js'
 import {botTick} from './squad.js'
 import {squad,coordinate,reportContact} from './tactics.js'
@@ -7,7 +7,7 @@ import {ordnance} from './ordnance.js'
 import {Player} from './player.js'
 
 const names=[['Walker','Jones','Brooks','Clark','Harris','Davis','Murphy','Turner'],['Weber','Vogel','Krause','Becker','Klein','Fuchs','Fischer','Wolf']]
-const botRoles=[0,2,1,0,1,3,4,0]
+const botRoles=[0,2,1,GUNNER,1,3,4,0]
 const teamSize=botRoles.length
 
 export function validLoadout(team,role){
@@ -66,6 +66,7 @@ export class Match{
     a.human=false
     a.hp=Math.min(65,a.hp)
     a.crouch=false
+    a.bipod=null
     a.rounds=player.ammo
     a.frag=player.grenades>0
     a.repath=0
@@ -77,13 +78,13 @@ export class Match{
     Object.assign(a,{x,y:0,z,vy:0,grounded:true,hp:a.human?100:65,
       yaw:(a.team?Math.PI:0)+(a.human?Math.atan2((48-x)*(a.team?-1:1),29):0),pitch:-.025,crouch:false,cool:0,step:0,moving:0,flash:0,
       target:null,path:[],repath:0,think:this.r()*.23,dead:0,spawned:this.time,guard:a.human?3.2:1.9,burst:0,
-      job:null,waypoint:null,flank:this.r()<.5?-1:1,nextCover:0,holdUntil:-3,lastHit:-10,stuck:0,goal:-1,pistol:false})
+      job:null,waypoint:null,flank:this.r()<.5?-1:1,nextCover:0,holdUntil:-3,lastHit:-10,stuck:0,goal:-1,pistol:false,bipod:null})
     this.squads[a.team].next=0
     if(a.human)this.players.get(a.id).respawn()
     else {a.frag=true;a.rounds=weapons[a.team][a.role].mag}
   }
-  damage(victim,killer,damage,head=false,index=killer.pistol?5:killer.role,origin=killer){
-    if(victim.hp<=0||victim.guard>0||(victim.team===killer.team&&!(killer===victim&&index===6))||this.ended)return false
+  damage(victim,killer,damage,head=false,index=killer.pistol?PISTOL:killer.role,origin=killer){
+    if(victim.hp<=0||victim.guard>0||(victim.team===killer.team&&!(killer===victim&&index===FRAG))||this.ended)return false
     victim.hp=Math.max(0,victim.hp-damage);victim.lastHit=this.time
     if(!victim.human&&this.time>=victim.nextCover)victim.repath=0
     this.players.get(victim.id)?.wounded(killer,origin)

@@ -51,9 +51,9 @@ for(const [input,distance] of [
   assert.ok(Math.abs(m.p.y-(input.jump?1.0125:0))<1e-8)
   assert.equal(m.p.grounded,!input.jump)
 }
-// Tick intervals observed on v0.2 at 60 Hz, in faction and role order.
-const cadence=[[15,6,7,56,11],[39,7,5,54,16]]
-for(let side=0;side<2;side++)for(let role=0;role<5;role++){
+// Tick intervals at 60 Hz, preserving existing weapon timings including the relocated MG 42.
+const cadence=[[15,6,7,56,11,8],[39,7,7,54,16,5]]
+for(let side=0;side<2;side++)for(let role=0;role<weapons[side].length;role++){
   const shots=[]
   const m=singlePlayer(side,role,({type,actorId})=>{
     if(type==='shot'&&actorId===m.p.id)shots.push(Math.round(m.match.time*60))
@@ -64,8 +64,8 @@ for(let side=0;side<2;side++)for(let role=0;role<5;role++){
   const count=Math.min(m.gun.mag,Math.ceil(120/period))
   assert.deepEqual(shots,Array.from({length:count},(_,i)=>1+i*period),m.gun.name)
 }
-console.log('Movement, jump and all ten primary weapon timings match v0.2 at 60 Hz')
-for(let s=0;s<2;s++)for(let role=0;role<5;role++){
+console.log('Movement, jump and all twelve primary weapon timings passed at 60 Hz')
+for(let s=0;s<2;s++)for(let role=0;role<weapons[s].length;role++){
   const log=[],m=singlePlayer(s,role,event=>log.push(event.type),3394)
   const {match}=m
   assert.equal(match.bots.filter(a=>a.team===s).length,7)
@@ -90,11 +90,12 @@ for(let s=0;s<2;s++)for(let role=0;role<5;role++){
   assert.ok(m.requestReload)
   step(m,Math.ceil(m.cycleTime*60)+1)
   assert.ok(m.reload>0)
+  const reloadAction=m.action
   if(m.bolt)assert.ok(log.includes('bolt'))
   step(m,Math.ceil(m.reloadTime*60)+1)
   assert.equal(m.ammo,m.gun.mag)
-  assert.ok(log.includes(m.scoped?'round':'seat'))
-  assert.ok(log.includes('returnBolt'))
+  assert.ok(log.includes(reloadAction==='single'?'round':'seat'))
+  assert.equal(log.includes('returnBolt'),m.action!=='mag')
   m.fire()
   const left=m.ammo,stock=m.reserve
   m.equip(1);step(m,60)
@@ -111,7 +112,7 @@ for(let s=0;s<2;s++)for(let role=0;role<5;role++){
   const meshes=[...Object.values(weapon(s,role)),...Object.values(pistol(s)),soldier(s,role).body,shovel(s),standardMesh(s,0),grenade(s,true)].filter(g=>g.finish)
   for(const mesh of meshes)assert.ok(mesh.finish().every(Number.isFinite))
 }
-console.log('All ten loadouts passed shooting, damage, team size, sidearm, bolt and reload tests')
+console.log('All twelve loadouts passed shooting, damage, team size, sidearm, bolt and reload tests')
 for(let side=0;side<2;side++){
  const m=singlePlayer(side,4,()=>{},33)
  const {match}=m

@@ -1,10 +1,10 @@
 import {W,cell,move,pathTo,visible,clamp} from './field.js'
 import {orders,reportContact} from './tactics.js'
 import {launch} from './ordnance.js'
-import {weapons,pistols} from './arsenal.js'
+import {weapons,pistols,PISTOL,GUNNER} from './arsenal.js'
 const dist=(a,b)=>Math.hypot(b.x-a.x,b.z-a.z)
 function fire(m,a,b,d){
-  const r=m.r,rapid=!a.pistol&&(a.role===1||a.role===2)
+  const r=m.r,rapid=!a.pistol&&weapons[a.team][a.role].auto
   if(a.rounds<=0){
     if(!a.pistol&&d<12){
       a.pistol=true;a.rounds=pistols[a.team].mag;a.cool=.38
@@ -19,14 +19,14 @@ function fire(m,a,b,d){
     return
   }
   a.rounds--
-  if(rapid&&a.burst<2){a.burst++;a.cool=.13}
+  if(rapid&&a.burst<2){a.burst++;a.cool=a.role===GUNNER?weapons[a.team][a.role].delay:.13}
   else {a.burst=0;a.cool=a.pistol?.5+r()*.32:(rapid?1.43:1.02)+r()*.71}
   a.flash=.085
   const accuracy=(b.human?.205:.325)*(rapid?.69:1)*clamp(1.25-d*.021,.47,1)*(b.crouch?.68:1)*(a.moving>2.5?.77:1)
   const hit=r()<accuracy*(b.human?1:b.moving>4.9?.48:b.moving>3?.83:1)
   const shot={x:b.x+(hit?0:(r()-.5)*4),y:b.y+(b.crouch?.78:1.23)+(hit?0:(r()-.5)*3),z:b.z+(hit?0:(r()-.5)*4)}
-  m.emit({type:'shot',actorId:a.id,impact:shot})
-  if(hit)m.damage(b,a,b.human?10+r()*6:rapid||a.pistol?17+r()*8:25+r()*12,false,a.pistol?5:a.role)
+  m.emit({type:'shot',actorId:a.id,weapon:a.pistol?PISTOL:a.role,impact:shot})
+  if(hit)m.damage(b,a,b.human?10+r()*6:rapid||a.pistol?17+r()*8:25+r()*12)
 }
 export function botTick(m,a,dt){
   if(m.time-a.lastHit>6)a.hp=Math.min(65,a.hp+dt*7)
@@ -70,7 +70,7 @@ export function botTick(m,a,dt){
     if(a.repath<=0){
       const point=orders(m,a),goal=cell(point.x,point.z)
       if(a.goal!==goal||a.version!==m.map.version||a.stuck>.38||!a.path.length){
-        a.path=pathTo(m.map,cell(a.x,a.z),goal,a.team,1+Math.floor(r()*255))
+        a.path=pathTo(m.map,cell(a.x,a.z),goal,a.team,1+Math.floor(r()*255),a.y,point.y)
         a.goal=goal;a.version=m.map.version;a.stuck=0
       }
       const tracking=a.job==='escort'||point.carrier||point.hp

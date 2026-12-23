@@ -1,3 +1,4 @@
+import {column} from '../dist/soil.js'
 import {pawnFields,personalFields} from '../dist/protocol.js'
 
 // Build a public frame once. Never walk the simulation object graph or send AI state.
@@ -21,10 +22,10 @@ export function playerFrame(world,player,ack,events,initial=false){
     events:events.filter(e=>e.recipientId===undefined||e.recipientId===id)
   }
   if(initial){
-    const {altered,soil}=player.match.map
+    const {altered}=player.match.map
     message.mapId=player.match.map.id
     message.terrain=[]
-    for(let i=0;i<altered.length;i++)if(altered[i])message.terrain.push([i,soil[i]])
+    for(let i=0;i<altered.length;i++)if(altered[i])message.terrain.push([i,column(player.match.map,i)])
   }
   return message
 }

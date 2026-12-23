@@ -1,3 +1,4 @@
+import {setColumn} from './soil.js'
 import {makeField,clamp} from './field.js'
 import {Player} from './player.js'
 import {PROTOCOL,SNAPSHOT_RATE,TICK_RATE,pawnFields} from './protocol.js'
@@ -21,16 +22,12 @@ export class NetworkView{
     const {map,pawns}=match
     const initial=!!state.terrain
     if(initial){
-      for(const [i,height] of state.terrain){
-        map.soil[i]=map.surface[i]=height
-        map.altered[i]=1
-      }
+      for(const [i,blocks] of state.terrain)setColumn(map,i,blocks)
       map.version=state.version
     }
     for(const e of state.events){
       if(e.type==='earth'&&e.version===map.version+1){
-        map.soil[e.cell]=map.surface[e.cell]=e.height
-        map.altered[e.cell]=1
+        setColumn(map,e.cell,e.blocks)
         map.version=e.version
       }
     }
@@ -72,6 +69,7 @@ export class NetworkView{
   prime(){this.next.prime=true}
   release(){this.next.release=true}
   reloadGun(){this.next.reload=true}
+  toggleBipod(){this.next.bipod=true}
   idle(){
     this.next={}
     this.turns=[]

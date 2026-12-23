@@ -1,3 +1,4 @@
+import {report,artillery} from './gunfire.js'
 let context,main,buffer,gain=.65
 function start(){
  try{
@@ -34,24 +35,76 @@ function play(frequency,end,seconds,volume,when=0,noise=false,pan=0){
  else src.start(t)
  src.stop(t+seconds+.01)
 }
+const samples=new Map()
+let ambience=null
+function sample(key,render){
+ if(!samples.has(key)){
+   const data=render(context.sampleRate)
+   const clip=context.createBuffer(1,data.length,context.sampleRate)
+   clip.copyToChannel(data,0)
+   samples.set(key,clip)
+ }
+ return samples.get(key)
+}
+function voice(clip,output,volume,pan,cutoff,rate,delay=0,loop=false){
+ const src=context.createBufferSource(),level=context.createGain()
+ src.buffer=clip;src.playbackRate.value=rate;src.loop=loop
+ level.gain.value=volume
+ let end=src
+ if(cutoff){
+   const filter=context.createBiquadFilter()
+   filter.type='lowpass';filter.frequency.value=cutoff;filter.Q.value=-3
+   end=end.connect(filter)
+ }
+ if(pan&&context.createStereoPanner){
+   const p=context.createStereoPanner();p.pan.value=Math.max(-1,Math.min(1,pan))
+   end=end.connect(p)
+ }
+ end.connect(level).connect(output)
+ src.start(context.currentTime+delay)
+ return src
+}
+const gunClip=(team,index)=>sample(team+'-'+index,rate=>report(rate,team,index))
+
+// A single background bus belongs to the active game. Closing it also
+// silences any already scheduled rounds of a distant burst.
+function battlefield(active){
+ if(!context||active===!!ambience)return
+ if(!active){
+   const {wind,bus,timer}=ambience
+   clearTimeout(timer);wind.stop();bus.disconnect();ambience=null
+   return
+ }
+ const bus=context.createGain()
+ bus.gain.value=0;bus.gain.linearRampToValueAtTime(1,context.currentTime+1)
+ bus.connect(main)
+ const wind=voice(buffer,bus,.115,0,360,.63,0,true)
+ function distant(){
+   if(!ambience||ambience.bus!==bus)return
+   const pan=Math.random()*1.8-.9
+   if(Math.random()<.43){
+     voice(sample('artillery',artillery),bus,.22,pan,520,.71+Math.random()*.42)
+   }else{
+     const team=Math.random()<.5?0:1,burst=Math.random()<.66
+     const clip=gunClip(team,burst?5:0)
+     const n=burst?4+Math.floor(Math.random()*7):2,spacing=burst?(team?.073:.125):.55
+     for(let i=0;i<n;i++)voice(clip,bus,.065+Math.random()*.043,pan,780+Math.random()*620,.87+Math.random()*.09,i*spacing)
+   }
+   ambience.timer=setTimeout(distant,1900+Math.random()*4100)
+ }
+ ambience={bus,wind,timer:setTimeout(distant,900)}
+}
 export const sound={
- start,
+ start,battlefield,
  volume(v){gain=v;if(main)main.gain.setTargetAtTime(v,context.currentTime,.02)},
  click(){start();play(850,320,.067,.09);play(7000,2100,.084,.21,0,true)},
- shot(role,dist=0,pan=0){
-  const vol=dist?.36/(1+dist*.105):1, high=role===1||role===2
-  if(role===5){
-    play(9700/(1+dist*.056),690,.24,vol,0,true,pan)
-    play(245,49,.18,vol*.67,0,false,pan)
-    play(1450,170,.49,vol*.54,.045,true,-pan)
-    if(!dist)play(5300,820,.08,.35,.091,true)
-    return
-  }
-  play((high?8000:4800)/(1+dist*.065),360,.28,vol*1.3,0,true,pan)
-  play(high?164:130,40,.29,vol*.65,0,false,pan)
-  play(670,90,high?.62:1.07,vol*.95,.017,true,pan)
-  play(1900,90,.7,vol*.21,.11,true,-pan)
-  if(!dist)play(7700,680,.09,.23,.08,true)
+ shot(team,index,dist=0,pan=0){
+  if(!context||!gain)return
+  const clip=gunClip(team,index)
+  const level=dist?.49/(1+dist*.067):.92
+  const rate=.968+Math.random()*.064
+  voice(clip,main,level,pan,dist?14000/(1+dist*.13):0,rate,dist/340)
+  if(!dist)voice(clip,main,.095,Math.random()-.5,1850,rate*.9,.078+Math.random()*.052)
  },
  dig(build){play(1800,120,.5,.95,0,true);play(130,42,.16,.4);if(!build)play(5400,990,.29,.38,.055,true)},
  step(fast){play(460,90,.21,fast?.3:.19,0,true);play(3600,300,.16,.09,.033,true)},

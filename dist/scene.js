@@ -1,14 +1,18 @@
 import {scenery,terrain,verge} from './scenery.js'
 import {lightScene} from './lighting.js'
-import {soldier,weapon,shovel,pistol,grenade,standardMesh} from './models.js'
+import {soldier,weapon,shovel,pistol,grenade,standardMesh,bipod} from './models.js'
 import {Mesh} from './mesh.js'
-import {cell,bases,clamp,W,D} from './field.js'
+import {roles} from './arsenal.js'
+import {feed,openSeconds,closeSeconds,roundAt,boltReturn} from './reload.js'
+import {bases,clamp,W,D} from './field.js'
+const ease=(v,a,b)=>{const k=clamp((v-a)/(b-a),0,1);return k*k*(3-2*k)}
+const hold=(v,a,b,c,d)=>ease(v,a,b)*(1-ease(v,c,d))
 export class Scene{
  constructor(r){
    this.r=r
    r.reset()
-   this.person=[]
-   for(let s=0;s<2;s++)for(let k=0;k<5;k++){
+   this.person=[];this.bipod=r.mesh(bipod())
+   for(let s=0;s<2;s++)for(let k=0;k<roles.length;k++){
      const {body,leg,gun,sidearm}=soldier(s,k)
      this.person.push({body:r.mesh(body),leg:r.mesh(leg),gun:r.mesh(gun),sidearm:r.mesh(sidearm)})
    }
@@ -45,7 +49,7 @@ export class Scene{
    }else r.ptr=this.objectsEnd
    this.weapons=[weapon(m.side,m.p.role),pistol(m.side)].map(g=>{
      const out={size:g.size}
-     for(const key of ['mesh','hand','bolt','trigger','handle','mag','clip'])if(g[key])out[key]=r.mesh(g[key])
+     for(const [key,part] of Object.entries(g))if(part instanceof Mesh)out[key]=r.mesh(part)
      return out
    })
    this.held=r.mesh(grenade(m.side,true));this.tool=r.mesh(shovel(m.side))
@@ -60,12 +64,13 @@ export class Scene{
    const flag=(x,z)=>changed.add((x>>3)*32+(z>>3))
    if(this.savedSoil){
      // Digging and refilling in one frame also changes the ground texture and foliage.
-     for(let i=0;i<W*D;i++)if(this.savedSoil[i]!==map.soil[i]||this.savedAltered[i]!==map.altered[i]){
+     for(let i=0;i<W*D;i++)if(this.savedSoil[i]!==map.soil[i]||this.savedAltered[i]!==map.altered[i]||this.savedGaps[i]!==map.gaps[i]){
        const x=i%W,z=Math.floor(i/W)
        flag(x,z);flag(x+1,z);flag(x-1,z);flag(x,z-1);flag(x,z+1)
      }
    }
    this.savedSoil=map.soil.slice()
+   this.savedGaps=map.gaps.slice()
    this.savedAltered=map.altered.slice()
    this.earth=[];this.details=[]
    for(let x=0;x<W;x+=8)for(let z=0;z<D;z+=8){
@@ -111,7 +116,7 @@ export class Scene{
      const b=bases[f.team]
      r.draw(this.stand,b.x,0,b.z)
      if(f.carrier===p)continue
-     const above=f.home?4.7:2.25,y=f.carrier?f.carrier.y+1:match.map.surface[cell(f.x,f.z)]
+     const above=f.home?4.7:2.25,y=f.carrier?f.carrier.y+1:f.y
      r.draw(f.home?this.post:this.short,f.x,y,f.z)
      r.draw(this.flags[f.team][Math.floor(match.time*11)%6],f.x,y+above,f.z,.2*Math.sin(match.time*3)+.32)
    }
@@ -122,7 +127,7 @@ export class Scene{
      if(dead&&a.spawnIn-a.dead>2.15)continue
      const k=r.project(a.x,a.y+1,a.z)
      if(!k||k.x< -k.s*1.2||k.x>r.w+k.s*1.2)continue
-     const model=this.person[a.team*5+a.role]
+     const model=this.person[a.team*roles.length+a.role]
      const stride=dead?0:Math.min(1,a.moving*(a.human?1:.35))
      const phase=Math.sin(a.step),yaw=a.yaw
      const fall=dead?Math.min(1,(a.spawnIn-a.dead)*3.6):0
@@ -131,6 +136,7 @@ export class Scene{
      r.draw(this.blob,a.x,a.y+.003,a.z,yaw)
      r.draw(model.body,a.x,cy,a.z,yaw,roll)
      r.draw(a.pistol?model.sidearm:model.gun,a.x,cy,a.z,yaw,roll)
+     if(a.bipod)r.draw(this.bipod,a.x,cy+1.39,a.z,yaw)
      const sn=Math.sin(yaw),cs=Math.cos(yaw)
      for(const s of [-1,1]){
        const x=a.x+s*cs*.118-Math.sin(roll)*.9*sn,z=a.z+s*sn*.118+Math.sin(roll)*.9*cs
@@ -159,57 +165,177 @@ export class Scene{
  firstPerson(m,sway,bob,dip){
    const r=this.r,p=m.p,gun=this.weapons[+m.pistol],aim=m.aim,side=m.pistol,mode=m.action
    const u=m.reload?1-m.reload/m.reloadTime:0,t=m.cycle?1-m.cycle/m.cycleTime:0
-   const ease=(v,a,b)=>{let k=clamp((v-a)/(b-a),0,1);return k*k*(3-2*k)}
-   const hold=(v,a,b,c,d)=>ease(v,a,b)*(1-ease(v,c,d))
-   const reload=hold(u,0,.21,.79,1),lift=m.bolt?hold(t,.1,.26,.72,.92):0
-   const top=m.bolt||mode==='clip',belt=mode==='belt'
-   const angle=(side?-.18:-.165)*(1-aim)-reload*(top?.36:.65)-lift*.135
-   const pitch=(side?.03:.065)*(1-aim)+m.kick*(side?.13:.054)+reload*(top?-.12:.18)-lift*.083
-   const x=(side?.179:.221)*(1-aim)+sway+.068*reload-.048*lift
-   const y=(side?-.191+aim*.096:-.209+aim*.121)+bob+.002*Math.sin(m.match.time*2.3)*(1-aim)-dip-(m.running?.051:0)+m.kick*.014+reload*(top?.017:.145)+lift*.058
-   const z=(side?-.422-aim*.047:-.284-.069*aim)+m.kick*.038-reload*(side?.108:.235)-lift*.075
+   const top=m.bolt||mode==='clip',belt=mode==='belt',single=mode==='single'
+   const elapsed=m.reload?m.reloadTime-m.reload:0
+   const reload=belt?hold(u,0,.12,.9,1):single&&m.reload?
+     hold(elapsed,0,openSeconds,m.reloadTime-closeSeconds,m.reloadTime):hold(u,0,.2,.81,1)
+   const lift=m.bolt?hold(t,.1,.26,.72,.92):0
+   const angle=(side?-.18:-.165)*(1-aim)-reload*(p.bipod?.15:top?.45:belt?.38:.65)-lift*.135
+   const pitch=(side?.03:.065)*(1-aim)+m.kick*(side?.13:.054)+reload*(top||belt?-.12:.18)-lift*.083
+   const x=(side?.179:.221)*(1-aim)+sway+(p.bipod?0:.068)*reload-.048*lift
+   const y=(side?-.191+aim*.096:-.209+aim*.121)+bob+.002*Math.sin(m.match.time*2.3)*(1-aim)-dip-(m.running?.051:0)+m.kick*.014+reload*(top?.048:belt?.099:.16)+lift*.058
+   const z=(side?-.422-aim*.047:-.284-.069*aim)+m.kick*.038-reload*(side?.126:.235)-lift*.075
    const sn=Math.sin(angle),cs=Math.cos(angle),sp=Math.sin(pitch),cp=Math.cos(pitch)
-   function part(mesh,dx=0,dy=0,dz=0,roll=0){
+   function part(mesh,dx=0,dy=0,dz=0,roll=0,twist=0){
      const dist=dz*cp+dy*sp
-     r.draw(mesh,x+dx*cs-dist*sn,y+dy*cp-dz*sp,z+dx*sn+dist*cs,angle,pitch+roll)
+     r.draw(mesh,x+dx*cs-dist*sn,y+dy*cp-dz*sp,z+dx*sn+dist*cs,angle+twist,pitch+roll)
+   }
+   // Attach sleeves at the wrist, aiming each forearm down and out towards
+   // its elbow. The glove itself stays in the weapon's local coordinates.
+   function wrist(right,hx,hy,hz,tilt,twist=0){
+     const sign=right?1:-1,depth=hz*cp+hy*sp
+     const a=angle+twist,b=pitch+tilt
+     const offset=.075*Math.cos(b)-.035*Math.sin(b)
+     const wx=x+hx*cs-depth*sn+sign*.059*Math.cos(a)-offset*Math.sin(a)
+     const wy=y+hy*cp-hz*sp-.035*Math.cos(b)-.075*Math.sin(b)
+     const wz=z+hx*sn+depth*cs+sign*.059*Math.sin(a)+offset*Math.cos(a)
+     const ey=Math.max(.18,wy+.46),ez=Math.max(.17,-wz*.66)
+     // The stock swings out to the right during magazine changes. Keep
+     // the firing elbow outside it even at maximum cant.
+     const ex=right?Math.max(.16,.32-wx,.07-ez*Math.tan(angle)):-Math.max(.16,(belt?.42:.31)+wx)
+     r.draw(gun.sleeve,wx,wy,wz,Math.atan2(-ex,ez),Math.atan2(ey,Math.hypot(ex,ez)))
+   }
+   function left(reach,hx,hy,hz,fingers,tilt=0){
+     // Pull the fingers off the fore-end before passing the receiver.
+     const restX=side?-.062:belt?(m.side?-.041:-.046):-.047
+     const restY=side?-.073:belt?-.002:-.015
+     const restZ=side?-.032:belt?-.568:p.role===1?-.371:-.43
+     const arc=Math.sin(Math.PI*reach)
+     const twist=reach*(fingers===gun.pinch?.98:belt?.58:.36)
+     const pivot=fingers===gun.pinch?.062:.036
+     const dx=restX+(hx-restX)*reach-arc*(belt?.135:.086)-pivot*Math.sin(twist)
+     const dy=restY+(hy-restY)*reach+arc*(belt?-.061+.208*ease(reach,.21,.44):-.052)
+     const dz=restZ+(hz-restZ)*reach-pivot*(1-Math.cos(twist))
+     const turn=tilt*reach-.22*arc
+     part(gun.hand,dx,dy,dz,turn,twist)
+     part(reach<.24&&!side?gun.cradle:reach<.24?gun.grasp:fingers,dx,dy,dz,turn,twist)
+     wrist(false,dx,dy,dz,turn,twist)
    }
    part(gun.mesh)
+   if(p.bipod)part(this.bipod)
    const open=m.bolt?hold(t,.21,.45,.57,.82):Math.sin(Math.PI*t)
-   const locked=(mode==='slide'||mode==='clip')&&(!m.ammo||m.reload&&m.empty&&u<.84)
-   const pull=Math.max(open,locked?1:top?hold(u,.07,.21,.8,.91):0)
-   const up=Math.max(lift,m.bolt?hold(u,.02,.13,.88,.96):0)
+   const close=m.reload?boltReturn(m):0
+   let pull=open,up=lift,reach=m.bolt?hold(t,.045,.22,.79,.96):0
+   if(m.bolt&&m.reload){
+     // Keep the opening and closing strokes the same length for a one-round top-up.
+     const end=m.reloadTime,shut=close*end
+     pull=hold(elapsed,.14,openSeconds,shut-.22,shut)
+     up=hold(elapsed,.04,.18,shut-.04,end-.04)
+     reach=Math.max(hold(elapsed,0,.12,.4,.56),hold(elapsed,shut-.39,shut-.22,end-.09,end))
+   }else if(mode==='slide'||mode==='clip'){
+     if(close)pull=(m.empty?1:ease(u,.06,.2))*(1-ease(u,close-.065,close))
+     else if(!m.ammo&&(!t||t>.5))pull=1
+   }else if(close){
+     pull=hold(u,close-.16,close-.065,close-.04,close)
+     reach=hold(u,close-.23,close-.16,close,1)
+   }
    part(gun.bolt,0,0,pull*(m.bolt?.118:side?.051:.082))
-   if(m.bolt){
-     // The right hand leaves the stock to lift the handle, draw it back
-     // and push it home. The left hand stays on the fore-end between shots.
-     const reach=Math.max(hold(t,.045,.22,.79,.96),hold(u,.015,.11,.19,.31),hold(u,.72,.81,.9,.988))
-     part(gun.handle,0,up*.037,pull*.118)
-     part(gun.trigger,reach*.105,reach*(.068+up*.04),reach*(pull*.118-.022))
-   }else part(gun.trigger)
+   if(m.bolt)part(gun.handle,0,up*.037,pull*.118)
+   const home=side?.039:belt&&!m.side?.066:.053
+   const rx=home+reach*((m.bolt?.108:belt?.116:.086)-home)+.046*Math.sin(Math.PI*reach)
+   const ry=-.082+reach*(m.bolt?.081+up*.037:.104)
+   const rz=-.017+reach*(m.bolt?pull*.118-.012:pull*.082-.105)
+   part(gun.trigger,rx,ry,rz)
+   wrist(true,rx,ry,rz,0)
    if(t>.05&&(!m.bolt||t>.31)){
      const e=m.bolt?(t-.31)/.69:t
      part(this.brass,.04+.34*e,.06+.29*e-.25*e*e,-.118+.08*e,e*9)
    }
-   if(top){
-     const grasp=hold(u,.12,.29,.72,.96)
-     const single=mode==='single'
-     let enter=hold(u,.21,.38,.68,.79),seat=hold(u,.33,.42,.54,.7)
-     if(single){
-       const remaining=.62+.48*m.loaded-(m.reloadTime-m.reload)
-       enter=m.loaded<m.loading&&remaining<.46?1:0
-       seat=clamp(remaining/.36,0,1)
-     }
-     if(enter>0)part(gun.clip,-(1-enter)*.22-seat*(single?.125:.035),seat*.137-(1-enter)*.16,0)
-     part(gun.hand,-.076*grasp,grasp*(.164+.115*seat),grasp*.26)
-   }else{
-     const out=hold(u,.18,.32,.55,.697),away=hold(u,.27,.395,.465,.605),reach=hold(u,.02,.19,.69,.935)
-     const dx=-(belt?.18*out:0)-away*.21,dy=-(belt?.079:side?.16:.206)*out-away*.24
-     part(gun.mag,dx,dy,away*.064)
-     part(gun.hand,dx-reach*(belt?.142:.027),dy-reach*(side?.104:.064),reach*(side?.061:belt?.239:m.p.role===1?.076:.2)+away*.064)
-   }
+   if(belt)beltReload(part,left,gun,m,u)
+   else if(single)roundReload(part,left,gun,m,elapsed)
+   else if(top)clipReload(part,left,gun,m,u)
+   else magReload(part,left,gun,m,u)
    if(p.flash>0&&aim<.66)part(this.burst,0,side?.042:.014,-gun.size-.034)
  }
 }
+function magReload(part,left,gun,m,u){
+ const seat=feed[m.action].seat
+ const out=hold(u,.18,.32,.54,seat),away=hold(u,.29,.415,.44,.575)
+ const reach=hold(u,.02,.18,seat,.94)
+ const dz=away*.058+(m.pistol?.042:0)*out
+ const dx=-away*.18,dy=-(m.pistol?.16:.192)*out-away*.22
+ part(gun.mag,dx,dy,dz)
+ if(out&&(!m.empty||u>.415))part(gun.cartridge,dx,dy,dz)
+ const grip=m.pistol?-.032:-.034
+ left(reach,dx+grip,dy-(m.pistol?.177:m.p.role===1?.142:.119),dz+(m.pistol?.039:-.176),gun.grasp,-.18)
+}
+
+function clipReload(part,left,gun,m,u){
+ const stripper=m.action==='stripper',seat=feed[m.action].seat
+ const reach=hold(u,.055,.205,.82,.978)
+ // Lift clear of the stock first, then move across to the open action.
+ const align=ease(u,.29,.425),rise=ease(u,.19,.35)
+ const press=ease(u,.45,seat),back=ease(u,seat+.03,.82)
+ const x=-.189*(1-align)-.212*ease(back,.18,.69)
+ const y=.043-.392*(1-rise)+.083*hold(u,.22,.32,.37,.45)+.082*Math.sin(Math.PI*back)-.41*ease(back,.56,1)
+ const depth=(stripper?.115:.093)*press
+ if(u>.19&&u<seat){
+   const count=stripper?5:m.ammo+m.loading
+   if(!stripper)part(gun.strip,x,y-depth)
+   for(let i=0;i<count;i++){
+     const dx=stripper?0:i%2?.011:-.011
+     const dy=(stripper?i:Math.floor(i/2))*.022
+     part(gun.cartridge,x+dx,y+dy-depth)
+   }
+ }
+ if(stripper&&u>.19&&u<.82)part(gun.strip,x,y)
+ const grasp=stripper?.036:.047
+ left(reach,Math.min(x-grasp,-.077*press),y+.092-.036*press,-.078,gun.pinch,.19)
+}
+
+function roundReload(part,left,gun,m,elapsed){
+ if(!m.reload){left(0,0,0,0,gun.pinch);return}
+ const reach=hold(elapsed,.05,openSeconds,m.reloadTime-.32,m.reloadTime-.03)
+ const start=roundAt(m.gun,m.loaded),end=roundAt(m.gun,m.loaded+1)
+ const t=clamp((elapsed-start)/(end-start),0,1)
+ // Curl the hand out, collect one cartridge between thumb and index
+ // finger, and bring it to the breech. Scoped rifles feed from the side.
+ const away=m.loaded?ease(t,0,.30):1
+ const insert=m.loaded===m.loading?0:ease(t,.33,.94)
+ const lift=hold(t,.25,.54,.79,.99)
+ const dx=-.186*(away-insert)
+ const height=.034+(m.scoped?.035:.088)*lift-.047*(away-insert)
+ if(m.loaded<m.loading&&t>.27)part(gun.cartridge,dx,height-.022,0)
+ const clearance=m.scoped?.078:.078*(1-ease(lift,.59,.95))
+ left(reach,Math.min(dx-.016,-clearance),height-.019,-.071,gun.pinch,.12+.1*lift)
+}
+
+function beltReload(part,left,gun,m,u){
+ const {open,attach,feed:fed,seat}=feed.belt
+ const angle=1.32*hold(u,.09,open,fed+.04,seat)
+ part(gun.lid,0,.071,-.305,-angle)
+ const out=hold(u,.285,.385,.415,attach)
+ const dx=-.247*out,dy=-.305*out
+ part(gun.mag,dx,dy,0)
+ // An empty box has no belt sticking out. On a partial reload withdraw
+ // the remaining links before lifting the old ammunition away.
+ const loose=hold(u,open,.285,attach+.04,fed)
+ const lift=.058*Math.sin(Math.PI*loose)
+ const linksShown=m.side?8:10,rounds=m.reload&&u>.415&&!m.loaded?m.ammo+m.loading:m.ammo
+ for(let i=0;i<Math.min(linksShown,rounds);i++){
+   // The last link stays anchored at the box as the first crosses the tray.
+   const weight=1-i/(linksShown-1)
+   const x=.009-i*.021-.095*loose*weight
+   const y=.06-Math.max(0,i-4)*(m.side?.005:.009)+lift*weight
+   part(gun.belt,dx+x,dy+y,0)
+ }
+ // Pass above the box when going to and from the cover. The carrying
+ // hand stays against the outside face of the drum or ammunition box.
+ const coverY=.106+.196*Math.sin(angle)
+ const coverZ=-.25+.223*Math.cos(angle)
+ const rim=m.side?.058:.071
+ const boxX=dx-(m.side?.164:.229),boxY=dy-(m.side?.051:.077)
+ const grab=ease(u,open,.285),release=ease(u,attach,attach+.052)
+ const feedGrip=ease(u,fed,fed+.045)
+ const pass=hold(u,.018,.048,.051,.088)+hold(u,.812,.847,.852,.9)
+ const reach=hold(u,0,.06,.84,.94)
+ const box=grab*(1-release),links=release*(1-feedGrip),cover=1-box-links
+ const around=Math.sin(Math.PI*grab)+Math.sin(Math.PI*release)
+ const handX=-rim*cover+boxX*box-(.071+.048*loose)*links-.115*around
+ const handY=coverY*cover+boxY*box+(.13+lift)*links+.085*around+.073*pass
+ left(reach,handX,handY,coverZ*cover-.152*box-.092*links,gun.grasp,.23*cover)
+}
+
 // Cluster triangles to avoid processing the entire valley when looking down a street.
 function partition(src,r){
  const chunks=new Map()

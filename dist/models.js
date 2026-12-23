@@ -1,4 +1,6 @@
+import {hands,heldGrip} from './arms.js'
 import {Mesh,tint,tau} from './mesh.js'
+import {GUNNER} from './arsenal.js'
 // All meshes face north, so the same poses can be used on either side.
 const olive=0x686641,grey=0x48565a,leather=0x4b3425,web=0x89754d,boot=0x382e26
 export function soldier(side,role){
@@ -46,6 +48,12 @@ export function soldier(side,role){
  g.box(.072,1.387,-.512,.094,.102,.438,0x373732,10)
  g.rod([.072,1.408,-.535],[.072,1.408,role===1?-.777:-.957],.04,.026,0x34342e,7)
  if(role===2||role===1)g.box(.076,1.28,-.443,.071,.19,.104,0x303333)
+ if(role===GUNNER){
+   g.box(.064,1.39,-.46,.163,.14,.46,0x333b3a,10)
+   g.rod([.07,1.41,-.62],[.07,1.41,-1.16],.058,.04,0x333939,8,10)
+   if(side)g.rod([-.13,1.35,-.5],[.03,1.35,-.5],.12,.12,0x505743,10)
+   else g.box(-.077,1.3,-.488,.14,.22,.22,0x495237,10)
+ }
  if(role===3)g.rod([.087,1.46,-.372],[.087,1.46,-.645],.041,.041,0x21211f,7)
  const sidearm=new Mesh()
  sidearm.box(.093,1.328,-.385,.066,.15,.093,leather,12,0,.22)
@@ -53,97 +61,218 @@ export function soldier(side,role){
  sidearm.rod([.093,1.416,-.52],[.093,1.416,-.625],.032,.023,0x292e34,7)
  return {body,leg,gun:g,sidearm}
 }
-function sleeve(g,from,to,hand,uniform){
- g.rod(from,to,.091,.059,uniform,10,11)
- const mid=from.map((v,i)=>v*.15+to[i]*.85)
- g.rod(mid,to,.067,.064,tint(uniform,.84),10,11)
- g.rod(to,hand,.061,.049,0x493626,9,12)
- g.oval(...hand,.062,.061,.071,0x553f2e,9,5,11)
- for(let i=0;i<4;i++){
-  const z=hand[2]+(i-1.5)*.027
-  g.rod([hand[0]-.013,hand[1]-.03,z],[hand[0]+.073,hand[1]-.018,z],.016,.015,tint(0x604a37,1-i*.07),7,11)
-  g.rod([hand[0]+.073,hand[1]-.018,z],[hand[0]+.069,hand[1]+.036,z-.004],.016,.013,0x483424,6,11)
+// Bevelled sections along the barrel, with continuous grain on wooden parts.
+// Each row gives depth, centre height, half width and half height.
+function contour(g,sections,color,texture=10){
+ const profile=[[-.58,1],[.58,1],[1,.62],[1,-.64],[.59,-1],[-.59,-1],[-1,-.64],[-1,.62]]
+ const light=[1.19,1.03,.83,.72,.58,.69,.97,1.26]
+ let last
+ for(let j=0;j<sections.length;j++){
+   const [z,y,w,h]=sections[j]
+   const ring=profile.map(([a,b])=>[a*w,y+b*h,z])
+   for(let i=0;i<ring.length;i++){
+     const k=(i+1)%ring.length
+     if(last){
+       const scale=texture===12?220:170
+       g.quad(last[i],ring[i],ring[k],last[k],tint(color,light[i]),texture,last[i][2]*scale,0,z*scale,40)
+     }
+     if(j===0||j===sections.length-1)g.triangle([0,y,z],ring[i],ring[k],tint(color,.76),texture)
+   }
+   last=ring
  }
- g.rod([hand[0]-.045,hand[1]+.015,hand[2]+.028],[hand[0]-.02,hand[1]+.089,hand[2]-.053],.028,.018,0x614930,8,11)
 }
 export function weapon(side,role){
- const frame=new Mesh(),trigger=new Mesh(),handle=new Mesh(),bolt=new Mesh(),mag=new Mesh(),hand=new Mesh(),clip=new Mesh(),uniform=side?grey:olive
+ const frame=new Mesh(),handle=new Mesh(),bolt=new Mesh(),mag=new Mesh(),cartridge=new Mesh()
+ const lid=new Mesh(),belt=new Mesh(),strip=new Mesh()
  let g=frame
- const smg=role===1,mg=role===2,scope=role===3,carbine=role===4
- const steel=0x383d40,edge=0x5a6062,blued=0x252c30,wood=side?0x72432b:0x845233,dark=0x4b2e1b
- const size=smg?.54:mg?.92:carbine?.735:.869
+ const smg=role===1,mg=role===GUNNER,bar=role===2&&!side,stg=role===2&&side,scope=role===3,carbine=role===4
+ const steel=0x414749,edge=0x737978,blued=0x22292c,wood=side?0x794328:0x895434,dark=0x4b2e1b
+ const size=smg?.54:mg||bar?.92:stg?.68:carbine?.735:.869
  const cyl=(z1,z2,y,r1,r2,col=steel,x=0,n=12,tex=10)=>g.rod([x,y,z1],[x,y,z2],r1,r2,col,n,tex)
  const block=(x,y,z,w,h,d,c=steel,tex=10,angle=0)=>g.box(x,y,z,w,h,d,c,tex,0,angle)
  const screw=(x,y,z,r=.005)=>{
   g.rod([x,y,z],[x,y+.003,z],r,r,edge,9)
   block(x,y+.003,z,.001,.001,r*1.35,0x202328)
  }
- const grip=smg?-.285:mg?-.44:-.423
- sleeve(hand,[-.29,-.32,-.025],[-.105,-.109,grip+.071],[-.027,-.064,grip],uniform)
- sleeve(trigger,[.221,-.29,.229],[.064,-.128,.022],[.012,-.079,-.04],uniform)
- // Wooden butt, trigger group and guard.
- cyl(.365,-.062,-.054,.077,.042,smg&&side?blued:wood,0,10,12)
- block(0,-.066,.118,.103,.093,.322,smg&&side?steel:wood,12,.13)
- block(0,-.097,-.072,.043,.129,.05,dark,12,.28)
- block(0,-.092,-.133,.026,.02,.096,steel)
- block(0,-.073,-.173,.022,.062,.016,steel)
- // Receiver, operating rod, bolt and barrel.
- const auto=smg||mg
- cyl(-.17,-size,.012,.026,mg?.022:.013,steel)
+ const auto=smg||mg||bar||stg
+ const metalStock=side&&smg||mg&&!side
+ if(metalStock){
+   for(const v of [-1,1]){
+     g.rod([v*.039,-.046,-.048],[v*.046,-.107,.32],.012,.015,steel,8,10)
+     block(v*.039,-.044,-.01,.017,.041,.051,blued)
+   }
+ }else{
+   contour(frame,[[-.084,-.031,.036,.036],[-.026,-.035,.052,.042],[.023,-.048,.044,.043],
+     [.073,-.069,.038,.04],[.127,-.068,.043,.062],[.192,-.062,.052,.086],
+     [.333,-.061,.058,.096],[.361,-.062,.054,.094]],wood,12)
+   contour(frame,[[.351,-.061,.059,.099],[.368,-.061,.059,.098]],blued)
+   if(auto)contour(frame,[[-.019,-.032,.053,.051],[.006,-.034,.051,.05]],steel)
+ }
+ if(auto){
+   block(0,-.101,-.067,.047,.131,.057,blued,10,.21)
+   for(const v of [-1,1])block(v*.024,-.11,-.065,.008,.1,.049,side?dark:wood,12,.21)
+ }
+ block(0,-.101,-.129,.018,.011,.088,blued)
+ block(0,-.076,-.171,.018,.058,.014,blued)
+ block(0,-.076,-.087,.018,.058,.014,blued)
+ block(0,-.072,-.123,.009,.037,.012,edge,10,.26)
+ // The long guns share sight height and grip points, with separate
+ // furniture, barrel jackets and receiver profiles.
+ cyl(-.17,-size,.012,.026,mg||bar?.022:.013,steel)
  cyl(-size+.042,-size-.008,.012,.021,.019,blued)
  cyl(-size-.008,-size-.013,.012,.014,.014,0x111619)
- block(0,-.018,-.136,.094,.087,.35,auto?steel:wood,auto?10:12)
- if(!auto||!side){
-   cyl(-.218,-size+.172,-.012,.046,.033,wood,0,10,12)
-   block(0,-.012,-.37,.071,.054,.29,wood,12)
-   if(!smg)cyl(-.268,-size+.205,.019,.032,.024,tint(wood,.87),0,10,12)
+ contour(g,[[.033,-.012,.037,.033],[-.013,-.016,.047,.044],[-.265,-.016,.047,.044],
+   [-.307,-.013,.042,.039]],auto?steel:wood,auto?10:12)
+ if(!auto||bar||smg&&!side){
+   const end=smg?-.44:bar?-.598:-size+(side?.165:.148)
+   contour(g,[[-.281,-.015,.044,.043],[-.35,-.015,.046,.045],
+     [end+.048,-.012,.036,.035],[end,-.009,.033,.029]],wood,12)
+   if(!bar&&!smg)contour(g,[[-.254,.023,.032,.022],[-.32,.022,.035,.026],
+     [end+.03,.018,.029,.021],[end,.016,.023,.017]],tint(wood,.84),12)
+   for(const sign of [-1,1]){
+     block(sign*.045,-.006,-.354,.002,.009,.099,dark,12)
+     block(sign*.045,-.012,-.355,.002,.002,.094,tint(wood,1.38),12)
+   }
+   contour(g,[[end+.033,.001,.038,.046],[end+.011,.001,.037,.045]],blued)
+   if(!bar&&!smg){
+     cyl(end+.156,end+.139,0,.046,.046,steel)
+     block(0,.044,-.381,.042,.01,.129,blued)
+     block(0,.052,-.388,.035,.008,.107,edge)
+     for(let k=0;k<7;k++)block(-.009,.057,-.346-k*.013,.015,.002,.003,blued)
+   }
+ }
+ if(smg&&!side){
+   for(let k=0;k<8;k++)cyl(-.438-k*.008,-.442-k*.008,.012,.023,.023,blued)
+   cyl(-.504,-.55,.012,.027,.026,steel)
+ }else if(bar){
+   cyl(-.55,-.737,-.023,.017,.016,blued)
+   cyl(-.809,-.893,.012,.023,.023,steel)
+   for(let k=0;k<4;k++)cyl(-.857-k*.01,-.863-k*.01,.012,.024,.024,blued)
  }
  cyl(-.31,-.332,.002,.049,.049,blued)
  if(!smg)cyl(-size+.22,-size+.193,.001,.04,.04,steel)
- if(smg||mg&&!side||carbine){
+ if(smg||bar||carbine){
    g=mag
    block(0,-.096,-.225,.058,smg?.226:.14,smg?.072:.104,blued,10,-.1)
-   block(0,-.107,-.216,.063,.13,.008,edge)
+   for(const sign of [-1,1])for(const z of [-.246,-.209])
+     block(sign*.029,-.115,z,.004,smg?.155:.084,.008,steel,10,-.1)
+   block(0,smg?-.205:-.164,-.217,.065,.009,smg?.079:.11,steel,10,-.1)
  }
  g=frame
+ if(stg){
+   cyl(-.29,-.54,.027,.026,.019,blued)
+   block(0,-.012,-.413,.085,.071,.205,steel)
+   for(const sign of [-1,1])for(let i=0;i<5;i++)
+     block(sign*.042,.008,-.355-i*.032,.005,.013,.021,0x15191c)
+   g=mag
+   for(let i=0;i<6;i++){
+     const z=-.219-.0018*i*i
+     block(0,-.063-i*.036,z,.059,.046,.096,blued,10,-.1*i)
+     for(const sign of [-1,1])block(sign*.03,-.063-i*.036,z+.012,.003,.042,.008,edge,10,-.1*i)
+   }
+ }
  if(mg&&side){
    cyl(-.303,-size+.102,.01,.041,.029,steel,0,8)
    for(let i=0;i<8;i++)block(0,.051-i*.001,-.39-i*.046,.02,.002,.027,0x171b1d)
+   for(const v of [-1,1])for(let i=0;i<8;i++)
+     block(v*(.0405-i*.001),.008,-.39-i*.046,.005,.022,.028,0x13191b)
    g=mag
    g.rod([-.138,-.064,-.18],[-.04,-.064,-.18],.103,.103,0x454f42,16,10)
-   for(let i=0;i<5;i++)cyl(-.128,-.225,.025,.011,.011,0x997338,-.06-i*.021,8)
+   for(const [x,r,c] of [[-.139,.098,blued],[-.142,.093,0x59604a],[-.145,.073,0x363d32],[-.148,.068,0x535a43],[-.151,.023,steel]])
+     g.rod([x,-.064,-.18],[x-.004,-.064,-.18],r,r,c,16,10)
+   block(-.158,-.064,-.18,.009,.019,.085,edge)
+ }
+ if(mg&&!side){
+   block(0,-.006,-.171,.128,.108,.388,steel)
+   cyl(-.345,-size+.053,.01,.045,.039,steel)
+   for(let i=0;i<11;i++){
+     const z=-.381-i*.045
+     block(0,.052-i*.0005,z,.017,.004,.022,0x101416)
+     for(const sign of [-1,1])block(sign*(.042-i*.0005),.012,z,.006,.019,.022,0x12171a)
+   }
+   g=mag
+   block(-.151,-.105,-.19,.145,.197,.178,0x555941)
+   block(-.151,-.006,-.19,.153,.019,.187,0x353a2d)
+   block(-.151,-.198,-.19,.15,.012,.184,0x404432)
+   for(const z of [-.243,-.135])block(-.225,-.103,z,.005,.14,.009,0x696a50)
+   block(-.151,-.031,-.096,.048,.062,.009,0x34392e)
+   block(-.151,-.027,-.089,.032,.039,.006,0x909076)
  }
  g=frame
- if(smg&&side)cyl(-.06,-.394,.008,.042,.035,0x313735)
- block(0,.027,-.112,.08,.044,.282,blued)
- block(0,.048,-.134,.071,.012,.207,steel)
+ if(smg&&side){
+   cyl(-.016,-.409,.008,.043,.035,0x313735)
+   cyl(-.386,-.418,.009,.043,.044,steel)
+   cyl(-.466,-.49,.012,.029,.029,blued)
+   block(0,-.025,-.362,.054,.044,.109,0x352e28)
+ }
+ // Side plates, pin heads, stock screws and narrow worn edges.
  for(const v of [-1,1]){
-   block(v*.041,.033,-.135,.01,.032,.218,edge)
-   block(v*.043,.037,-.084,.013,.025,.08,steel)
-   screw(v*.029,.054,-.064)
-   screw(v*.029,.054,-.197)
+   const w=mg&&!side?.064:.047
+   block(v*w,.012,-.149,.003,.004,.229,edge)
+   for(const z of [-.034,-.192,-.257]){
+     g.rod([v*w,-.009,z],[v*(w+.004),-.009,z],.007,.007,auto?edge:blued,8,10)
+     block(v*(w+.004),-.009,z,.001,.002,.009,0x161d1e)
+   }
+ }
+ if(mg){
+   // Feed tray and hinge. The cover's local origin is its front pin.
+   block(0,.034,-.184,.117,.03,.24,blued)
+   block(0,.043,-.184,.162,.013,.147,edge)
+   block(0,.055,-.305,.105,.03,.024,steel)
+   g.rod([-.064,.071,-.305],[.064,.071,-.305],.008,.008,edge,9,10)
+   g=lid
+   block(0,.002,.121,side?.106:.132,.012,.242,steel)
+   block(0,.009,.113,.071,.004,.196,blued)
+   block(0,.001,.231,.093,.019,.02,edge)
+   for(let j=0;j<3;j++)block(0,.003,.062+j*.041,.06,.012,.023,0x373e40)
+   for(const v of [-1,1])block(v*.044,.009,.145,.003,.003,.146,edge)
+   for(const v of [-1,1])screw(v*.042,.008,.035)
+   g=belt
+   cyl(-.122,-.21,0,.01,.009,0xc19858,0,8)
+   cyl(-.21,-.236,0,.008,.001,0xb5734d,0,7)
+   block(0,0,-.163,.022,.021,.019,blued)
+ }else{
+   contour(g,[[.023,.023,.034,.021],[-.025,.025,.041,.024],[-.241,.025,.041,.024],
+     [-.272,.021,.031,.019]],blued)
+   block(0,.049,-.144,.053,.004,.108,0x111719)
+   for(const v of [-1,1]){
+     block(v*.041,.033,-.135,.01,.032,.218,edge)
+     block(v*.043,.037,-.084,.013,.025,.08,steel)
+     screw(v*.029,.054,-.064)
+     screw(v*.029,.054,-.197)
+   }
+   g=bolt
+   cyl(-.056,-.185,.049,.022,.021,edge)
+   cyl(-.026,-.058,.049,.023,.023,steel)
+   cyl(-.056,-.064,.049,.023,.023,blued)
+   block(0,.056,-.141,.042,.007,.058,blued)
  }
  g=bolt
- cyl(-.056,-.185,.049,.022,.021,edge)
- block(0,.056,-.141,.042,.007,.058,blued)
  if((side&&role===0)||scope){
    g=handle
    g.rod([.025,.036,-.077],[.084,.007,-.061],.01,.009,edge,9,10)
    g.oval(.088,.001,-.057,.019,.018,.018,steel,9,5)
  }else{
    block(.05,.014,-.136,.017,.029,.195,steel)
-   block(.066,.023,-.161,.038,.016,.026,edge)
+   block(mg?.086:.066,.023,-.161,mg?.058:.038,.016,.026,edge)
  }
  g=frame
  if(!role||scope){
-   g=clip
-   const count=scope?1:side?5:8
-   if(!scope)block(0,.069,-.098,side?.026:.056,.121,.012,blued)
-   for(let i=0;i<count;i++){
-     const x=side||scope?0:i%2?.011:-.011,h=.022+(side?i:Math.floor(i/2))*.022
-     cyl(-.09,-.166,h,.011,.009,0xc69842,x,8)
-     cyl(-.166,-.191,h,.008,.001,0xb5734d,x,7)
-   }
+   g=strip
+   if(!scope)block(0,side?.069:.054,-.091,side?.026:.056,side?.121:.094,.012,side?edge:blued)
+   g=cartridge
+   cyl(-.094,-.1,.022,.011,.011,0xe7b458,0,9)
+   cyl(-.1,-.104,.022,.009,.009,0x855626,0,9)
+   cyl(-.104,-.155,.022,.011,.01,0xd79e3c,0,9)
+   cyl(-.155,-.163,.022,.01,.007,0xdaa955,0,9)
+   cyl(-.163,-.191,.022,.007,.001,0xae6440,0,8)
+   cyl(-.093,-.094,.022,.0045,.0045,0x7c5a32,0,8)
+   g=frame
+ }else if(!mg){
+   g=cartridge
+   const top=smg?.017:stg?-.039:-.026
+   cyl(-.193,-.254,top,.009,.008,0xc69842,0,8)
+   if(!smg)cyl(-.254,-.274,top,.007,.001,0xb5734d,0,7)
    g=frame
  }
  // The rear sight of a bolt rifle sits ahead of the breech.
@@ -168,14 +297,32 @@ export function weapon(side,role){
    cyl(.039,-.344,.112,.037,.033,steel)
    cyl(.06,-.025,.112,.044,.043,blued)
    cyl(.062,.059,.112,.033,.033,0x263939)
+   cyl(.063,.062,.112,.024,.024,0x18252a)
+   g.oval(-.014,.125,.064,.01,.004,.001,0x628485)
+   for(const z of [-.224,-.07]){
+     cyl(z+.018,z-.018,.112,.043,.043,blued)
+     for(const v of [-1,1])block(v*.039,.106,z,.014,.026,.028,steel)
+   }
+   for(const z of [.041,.05,.059])cyl(z,z-.004,.112,.045,.045,steel)
    cyl(-.279,-.37,.112,.044,.054,blued)
    g.rod([0,.134,-.15],[0,.172,-.15],.024,.024,steel,12,10)
+   g.rod([0,.166,-.15],[0,.179,-.15],.03,.03,blued,12,10)
+   g.rod([-.027,.112,-.15],[-.061,.112,-.15],.021,.021,steel,10,10)
  }
- return {mesh:frame,size,bolt,handle,trigger,mag,hand,clip}
+ if(mg||bar)frame.box(0,-.027,-.752,.096,.049,.048,blued,10)
+ return {mesh:frame,size,bolt,handle,mag,cartridge,strip,lid,belt,...hands(side)}
+}
+export function bipod(){
+ const legs=new Mesh()
+ for(const sign of [-1,1]){
+   legs.rod([sign*.035,-.025,-.752],[sign*.203,-.365,-.792],.014,.01,0x383d40,7,10)
+   legs.box(sign*.203,-.366,-.792,.064,.018,.092,0x252c30,10)
+ }
+ return legs
 }
 export function shovel(side){
  const g=new Mesh(),wood=0x805435,metal=0x4d5453
- sleeve(g,[.224,-.31,.18],[.09,-.16,-.012],[.036,-.074,-.114],side?grey:olive)
+ heldGrip(g,side,.028,-.077,-.094)
  g.rod([0,-.22,.09],[0,.124,-.42],.023,.023,wood,10,12)
  g.rod([0,.049,-.31],[0,.144,-.469],.028,.034,metal,10,10)
  for(let s of [-1,1]){
@@ -190,16 +337,17 @@ export function shovel(side){
 }
 
 export function pistol(side){
- const g=new Mesh(),bolt=new Mesh(),mag=new Mesh(),hand=new Mesh(),steel=0x3f484d,dark=0x232b30,edge=0x697073
- const size=side?.282:.254,uniform=side?grey:olive
- sleeve(g,[.212,-.33,.34],[.043,-.155,.077],[.009,-.08,-.019],uniform)
- sleeve(hand,[-.31,-.305,.322],[-.105,-.14,.035],[-.051,-.079,-.062],uniform)
+ const g=new Mesh(),bolt=new Mesh(),mag=new Mesh(),steel=0x3f484d,dark=0x232b30,edge=0x697073
+ const size=side?.282:.254
  g.box(0,.003,-.096,.06,.047,.245,steel,10)
- g.box(0,-.078,-.026,.049,.155,.086,dark,10,0,.25)
+ g.box(0,-.078,-.026,.049,.155,.086,dark,10,0,-.25)
  for(const s of [-1,1]){
-   g.box(s*.027,-.079,-.026,.009,.133,.065,side?0x492e26:0x78482a,12,0,.25)
+   g.box(s*.027,-.079,-.026,.009,.133,.065,side?0x492e26:0x78482a,12,0,-.25)
    for(let i=0;i<10;i++)g.box(s*.033,-.025-i*.011,-.041+i*.003,.006,.003,.059,0x453123,10)
-   g.rod([s*.028,-.027,-.042],[s*.038,-.027,-.042],.007,.007,edge,9)
+   for(const y of [-.027,-.134])g.rod([s*.028,y,-.042-.25*(y+.027)],[s*.038,y,-.042-.25*(y+.027)],.006,.006,edge,9)
+   g.rod([s*.029,.002,-.078],[s*.036,.002,-.078],.006,.006,edge,10)
+   g.box(s*.033,.009,-.044,.009,.009,.047,dark,10)
+   g.box(s*.038,.01,-.034,.004,.006,.022,edge,10)
  }
  g.box(0,-.059,-.095,.023,.009,.085,dark)
  g.box(0,-.033,-.132,.023,.055,.009,dark)
@@ -207,25 +355,29 @@ export function pistol(side){
  g.rod([0,.042,-.061],[0,.042,-size],.022,.019,steel,11,10)
  g.rod([0,.042,-size],[0,.042,-size-.002],.012,.012,0x111313,11)
  const front=side?.165:.252
- bolt.box(0,.042,-front*.5+.014,.061,.046,front+.025,dark,10)
- bolt.rod([0,.051,.025],[0,.051,-front],.03,.024,steel,12,10)
- bolt.box(0,.075,-.096,.052,.007,.077,side?0x20282b:0x777d80,10)
+ contour(bolt,[[.032,.044,.026,.023],[.017,.047,.032,.03],[-front+.014,.047,.032,.03],[-front,.046,.029,.027]],side?dark:steel)
+ bolt.box(0,.076,-.096,.041,.006,.067,dark,10)
+ bolt.rod([0,.059,-.073],[0,.059,-.128],.022,.022,side?steel:edge,10,10)
+ bolt.box(0,.04,.033,.034,.024,.003,dark,10)
+ bolt.rod([0,.043,.034],[0,.043,.036],.006,.006,edge,8)
  for(const s of [-1,1]){
    bolt.box(.019*s,.087,.006,.021,.024,.018,dark,10)
    bolt.box(.014*s,.091,.016,.005,.005,.002,0xe6dfb0)
-   for(let i=0;i<8;i++)bolt.box(s*.031,.044,.019-i*.008,.003,.036,.003,edge,10,0,.23)
+   bolt.box(s*.032,.06,-front*.49,.002,.002,front*.92,edge,10)
+   for(let i=0;i<(side?6:9);i++)bolt.box(s*.032,.044,.011-i*.007,.003,.031,.003,side?steel:dark,10,0,.23)
  }
  g.box(0,.042,.033,.016,.041,.022,steel,10,0,-.54)
  g.box(0,.067,-size+.018,.009,.053,.019,dark,10)
  g.box(0,.09,-size+.009,.006,.007,.003,0xf4ebc8)
- mag.box(0,-.096,-.018,.038,.151,.061,edge,10,0,.25)
- mag.box(0,-.164,0,.056,.017,.087,dark,10,0,.25)
- mag.rod([0,-.022,-.003],[0,-.022,-.073],.01,.009,0xc99445,8)
- return {mesh:g,hand,bolt,mag,size}
+ mag.box(0,-.096,-.018,.038,.151,.061,edge,10,0,-.25)
+ mag.box(0,-.164,0,.056,.017,.087,dark,10,0,-.25)
+ const cartridge=new Mesh()
+ cartridge.rod([0,-.022,-.003],[0,-.022,-.073],.01,.009,0xc99445,8)
+ return {mesh:g,bolt,mag,cartridge,size,...hands(side,true)}
 }
 export function grenade(side,held=false){
  const g=new Mesh(),green=0x50553a,metal=0x353d39
- if(held)sleeve(g,[.217,-.35,.21],[.115,-.15,.046],[.014,-.076,.011],side?grey:olive)
+ if(held)heldGrip(g,side,side?.028:.065,side?-.093:-.013,.016)
  if(side){
    g.rod([0,-.198,0],[0,.065,0],.026,.02,0xa3774c,12,12)
    g.rod([0,-.202,0],[0,-.177,0],.031,.029,metal,11,10)

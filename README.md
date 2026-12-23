@@ -41,29 +41,57 @@ Bots rotate patrol duty, reinforce threatened flags and assign escorts and recov
 | 1, 2, 3 | Primary, entrenching tool, pistol |
 | Q, mouse wheel | Toggle tool, cycle equipment |
 | R | Reload the current weapon |
+| B | Deploy or fold a bipod on supported weapons |
 | Hold G, release G | Preview the throw, throw a grenade |
 | Hold Tab | Scoreboard and tactical map on wider screens |
 | Esc or P, M, V | Pause, mute, show renderer and frame rate |
 
 If pointer lock is unavailable, click in the game, use the mouse to look and use the arrow keys to keep turning at the edge of the screen. On touch screens drag the left stick to move, drag the view to aim and hold Frag to line up a throw.
 
-The Allies carry the M1911A1 and two Mk II grenades. The Axis carry the Walther P38 and two M24 grenades. Both firearms keep their own ammunition when switching. Weapons have timed actions including bolt cycles, slide travel, magazine changes, belt replacement, clip loading and single-round loading on scoped rifles. Return to your camp for reserve ammunition when low. Your grenades can hurt you and enemies. Allies are protected from friendly fire.
+The Allies carry the M1911A1 and two Mk II grenades. The Axis carry the Walther P38 and two M24 grenades. Both firearms keep their own ammunition when switching. Return to your camp for reserve ammunition when low. Your grenades can hurt you and enemies. Allies are protected from friendly fire.
 
-The soil surface is mutable from three metres below the field to three above it. Buildings, camps and flag posts are protected. Engineers start with eight blocks and can dig about twice as fast. The other roles begin with two. A new round restores terrain.
+### Reloads and bipods
+
+Times run from the start of the reload until the weapon can fire again. A reload requested during a firing cycle waits for that cycle to finish. The table assumes an empty weapon and enough reserve ammunition.
+
+| Role | Allies | Rounds | Reload | Axis | Rounds | Reload |
+| --- | --- | ---: | ---: | --- | ---: | ---: |
+| Rifleman | M1 Garand | 8 | 2.1 s | Kar98k | 5 | 2.9 s |
+| Assault | M1A1 Thompson | 30 | 2.1 s | MP 40 | 32 | 2.25 s |
+| Support | M1918 BAR | 20 | 2.8 s | StG 44 | 30 | 2.6 s |
+| Marksman | M1903 Springfield | 5 | 3.6 s | Scoped Kar98k | 5 | 3.7 s |
+| Engineer | M1 Carbine | 15 | 1.8 s | Gewehr 43 | 10 | 2.25 s |
+| Machine Gunner | Browning M1919 | 100 | 6.5 s | MG 42 | 50 | 5.5 s |
+| Sidearm | M1911A1 | 7 | 1.6 s | Walther P38 | 8 | 1.5 s |
+
+The rifleman's Kar98k uses a stripper clip only when empty with at least five rounds in reserve. With one to four rounds to load, the soldier inserts each cartridge by hand. A top-up takes 0.9 seconds to open and close the bolt plus 0.6 seconds per round. Four loose rounds take 3.3 seconds, slightly longer than a full clip.
+
+Scoped rifles always load individual rounds, with the same 0.9 seconds for the bolt plus 0.54 seconds per round for the Springfield or 0.56 for the scoped Kar98k. Switching equipment interrupts a reload. You keep any rounds already inserted.
+
+Other weapons take the full time even when topping up. Machine gunners can stay on the bipod while changing the box or drum, feeding the belt and closing the cover. Wait for the charging stroke to finish before firing.
+
+With a BAR, M1919 or MG 42, stand still facing nearby sandbags, a low wall or the lip of a trench. When **Deploy bipod** appears above the ammunition counter, press **B** or tap **Bipod**. The mount reduces recoil and spread. A gauge shows your position within the 45° horizontal arc (22.5° to either side). Press B again to fold. Moving, jumping, crouching, changing equipment, priming a grenade or losing the supporting block also releases it.
+
+### Building and digging
+
+Equip the shovel with **2**. Left click digs the gold block. Right click places one block in the green space against the targeted face. Red indicates a block you cannot dig. You can cut a firing slit through the middle of a wall, leave the roof intact, and add a block from the side or below. Unsupported blocks stay in place. Two clear layers provide room to walk underneath.
+
+Each column has six one-metre layers from three metres below the field to three above it. Buildings, camps and flag posts are protected. Engineers start with eight blocks and can dig about twice as fast. The other roles begin with two. A new round restores terrain.
 
 ## Source
 
 Serving the static files in `dist/` over HTTP or HTTPS supports solo play without external runtime dependencies. Multiplayer also needs the Node.js server and its `ws` package. Only changes to `src/raster.ts` require compilation.
 
 - `match.js` owns the roster, shared world, damage, spawning and simulation clock. `player.js` owns each human's controls, equipment, soil and combat feedback.
-- `maps.js` describes the battlefields. `field.js` builds the grid and handles collision and routing. `map-menu.js` draws previews from that grid.
+- `maps.js` describes the battlefields. `soil.js` tracks solid layers and gaps. `field.js` builds the grid and handles collision and routing. `map-menu.js` draws previews from that grid.
 - `flags.js` handles objective rules, `tactics.js` assigns duties and waypoints, `squad.js` runs bot movement and combat, and `ordnance.js` handles grenades.
-- `scenery.js`, `mesh.js`, `models.js` and `scene.js` build the world and animate the models. `lighting.js` shades static meshes and generates the ground shadow map when terrain changes.
+- `scenery.js`, `mesh.js` and `models.js` build the world and weapon models. `arms.js` builds the first-person gloves, finger poses and sleeves. `scene.js` animates them and positions each sleeve from its wrist. `lighting.js` shades static meshes and generates the ground shadow map when terrain changes.
 - `graphics.js` handles WebGL 2 and dynamic light sources. `raster.js` also supports the WebAssembly fallback. Both use the same meshes, camera, scene lighting and shadow atlas.
 - `battle.js` handles input, audio events and the game loop. `hud.js` draws markers, maps, effects and scores.
+- `gunfire.js` generates original samples for each primary and sidearm. `sound.js` handles stereo positioning, distance and the ambient mix of wind, distant bursts and artillery. The master volume and mute controls apply to all sounds.
 - `network.js` connects to the same origin at `/match`, keeps the local view up to date and sends controls. `protocol.js` defines the shared frame schema.
 - `server/multiplayer.mjs` manages WebSocket connections and the fixed clock. `server/room.mjs` owns room membership and input processing. `server/snapshot.mjs` selects the shared state and each recipient's private fields.
-- `arsenal.js` contains weapon values and menu silhouettes. `art.js` renders the title and faction emblems. The faction artwork and sky are original generated assets. Licences for bundled fonts are in `dist/vendor/`.
+- `arsenal.js` contains weapon values and menu silhouettes. `reload.js` shares reload timings between the simulation, HUD and weapon animations. `art.js` renders the title and faction emblems. The faction artwork and sky are original generated assets. Licences for bundled fonts are in `dist/vendor/`.
 
 The server runs one 60 Hz simulation per active room. Clients receive 20 updates per second, interpolate movement and apply mouse look immediately. The server decides movement, shots, damage, objectives, respawns and soil edits. Joining clients receive all altered cells, followed by ordered edits. Scoreboard totals follow soldier slots across changes of controller. Audio and sensitivity settings persist locally.
 
@@ -88,7 +116,7 @@ npm test
 npm run test:network
 ```
 
-`npm test` includes the offline baseline, seeded rounds on every map, patrol and contact checks, and in-memory room tests. `npm run test:network` starts a temporary loopback listener and exercises real WebSocket clients, including map selection, room isolation and disconnects.
+`npm test` includes the offline baseline, seeded rounds on every map, reload timing and animation checks for all 14 firearms, patrol and contact checks, and in-memory room tests. `npm run test:network` starts a temporary loopback listener and exercises real WebSocket clients, including map selection, room isolation and disconnects.
 
 ### Local simulation API
 

@@ -1,7 +1,9 @@
 import {defaultMap,mapInfo} from './maps.js'
+import {MIN,MAX,ground,ceiling} from './soil.js'
+export {MIN,MAX}
 // Each horizontal cell is one metre square. Its soil surface can move independently
 // of the fixed scenery. Sight, movement and weapon traces all use the same heights.
-export const W=96,D=152,MIN=-3,MAX=3
+export const W=96,D=152
 export const bases=[{x:47.5,z:D-22.5},{x:48.5,z:22.5}]
 export const inSpawn=(team,x,z)=>x>=31&&x<65&&(team?z>=5&&z<15:z>=D-15&&z<D-5)
 export const protectedCell=(x,z)=>inSpawn(0,x,z)||inSpawn(1,x,z)||bases.some(b=>Math.hypot(x-b.x,z-b.z)<3.1)
@@ -96,7 +98,7 @@ export function makeField(id=defaultMap){
   if(!layout)throw new RangeError('Unknown battlefield')
   const soil=new Int8Array(W*D),fixed=new Float32Array(W*D),surface=new Float32Array(W*D)
   const altered=new Uint8Array(W*D),road=new Uint8Array(W*D),objects=[],dice=rng(417)
-  const field={id,soil,fixed,surface,altered,road,objects,version:0}
+  const field={id,soil,fixed,surface,altered,road,objects,version:0,gaps:new Uint8Array(W*D),hollows:0}
   const central=layout.land?null:oldVillage()
   function add(type,x,z,w,d,h,style=0){
     const o={type,x,z,w,d,h,style,seed:dice()*100}
@@ -176,15 +178,26 @@ export function makeField(id=defaultMap){
   for(let i=0;i<surface.length;i++)surface[i]=fixed[i]||soil[i]
   return field
 }
-// A two-dimensional DDA with exact intersections against the top of each column.
+// Traverse horizontal cells and test the solid layer, floor and ceiling
+// within each span. The entry normal selects the adjacent placement space.
 export function trace(map,x,y,z,dx,dy,dz,range=90){
   const sx=dx<0?-1:1,sz=dz<0?-1:1,ix=1/Math.max(1e-10,Math.abs(dx)),iz=1/Math.max(1e-10,Math.abs(dz))
   let a=Math.floor(x),b=Math.floor(z),tx=(dx<0?x-a:a+1-x)*ix,tz=(dz<0?z-b:b+1-z)*iz
   let t=0,nx=0,nz=0
   while(t<range&&inside(a,b)){
-    const i=b*W+a,h=map.surface[i],end=Math.min(tx,tz,range)
-    if(y+t*dy<=h+.00001)return {i,t,x:a,z:b,nx,nz,h}
-    if(dy<0&&y+end*dy<=h)return {i,t:(h-y)/dy,x:a,z:b,nx:0,nz:0,h}
+    const i=b*W+a,end=Math.min(tx,tz,range),entry=y+t*dy
+    const floor=ground(map,i,entry)
+    if(entry<floor-1e-7||entry<=MIN){
+      const layer=Math.max(MIN-1,Math.floor(entry))
+      return {i,t,x:a,z:b,nx,ny:0,nz,h:layer+1,layer}
+    }
+    if(dy<0&&y+end*dy<=floor){
+      return {i,t:(floor-y)/dy,x:a,z:b,nx:0,ny:1,nz:0,h:floor,layer:Math.ceil(floor)-1}
+    }
+    if(dy>0&&map.gaps[i]){
+      const roof=ceiling(map,i,entry)
+      if(y+end*dy>=roof)return {i,t:(roof-y)/dy,x:a,z:b,nx:0,ny:-1,nz:0,h:roof+1,layer:roof}
+    }
     if(tx<tz){t=tx;tx+=ix;a+=sx;nx=-sx;nz=0}
     else{t=tz;tz+=iz;b+=sz;nz=-sz;nx=0}
   }
@@ -194,54 +207,75 @@ export function visible(map,a,b){
   const dx=b.x-a.x,dz=b.z-a.z,dy=b.y+(b.crouch?.79:1.24)-(a.y+1.46)
   return !trace(map,a.x,a.y+1.46,a.z,dx,dy,dz,.998)
 }
-export function floorAt(map,x,z,r=.25){
+export function floorAt(map,x,z,r=.25,y=Infinity){
   let max=MIN
   for(let a=Math.floor(x-r);a<=x+r;a++)for(let b=Math.floor(z-r);b<=z+r;b++){
     if(!inside(a,b))return 99
-    max=Math.max(max,map.surface[b*W+a])
+    max=Math.max(max,ground(map,b*W+a,y))
   }
   return max
 }
+function roofAt(map,x,z,r,y){
+  if(!map.hollows)return Infinity
+  let roof=Infinity
+  for(let a=Math.floor(x-r);a<=x+r;a++)for(let b=Math.floor(z-r);b<=z+r;b++){
+    roof=Math.min(roof,ceiling(map,b*W+a,y))
+  }
+  return roof
+}
 export function move(map,p,vx,vz,dt,climb=false){
-  const radius=p.human?.25:.22
+  const radius=p.human?.25:.22,height=p.crouch?1.24:1.85
   const go=(x,z)=>{
     if(x<1.4||z<1.4||x>W-1.4||z>D-1.4)return
-    const fy=floorAt(map,x,z,radius)
+    const fy=floorAt(map,x,z,radius,p.y)
     const step=p.human?(climb?1.06:.4):1.04
-    if(fy<=p.y+step){
+    const feet=Math.max(fy,p.y)
+    if(fy<=p.y+step&&feet+height<=roofAt(map,x,z,radius,feet)){
       if(fy>p.y){p.y=fy;p.vy=Math.max(0,p.vy)}
       p.x=x;p.z=z
     }
   }
   if(vx)go(p.x+vx*dt,p.z)
   if(vz)go(p.x,p.z+vz*dt)
-  const floor=floorAt(map,p.x,p.z,radius)
+  const floor=floorAt(map,p.x,p.z,radius,p.y),limit=roofAt(map,p.x,p.z,radius,p.y)-height
   p.vy-=21*dt;p.y+=p.vy*dt
+  if(p.y>limit){p.y=limit;p.vy=Math.min(p.vy,0)}
   p.grounded=p.y<=floor+.0001
   if(p.grounded){p.vy=0;p.y=floor}
 }
 const steps=[[-W,-1,1,W],[W,1,-1,-W],[-1,-W,W,1],[1,W,-W,-1]]
-const queue=new Uint16Array(W*D),prev=new Int16Array(W*D)
-// Rebuild paths from current surface levels, including player-made trenches.
-export function pathTo(map,start,goal,side=0,variation=0){
-  let head=0,tail=1,nearest=start,best=Infinity
+const area=W*D,capacity=area*(MAX-MIN+1)
+const queue=new Uint32Array(capacity),prev=new Int32Array(capacity)
+// When a roof exists, visits above and below it are separate search nodes.
+// Keep the small, single-level search for unbroken terrain.
+export function pathTo(map,start,goal,side=0,variation=0,startY=map.surface[start],goalY=map.surface[goal]){
+  const layered=map.hollows>0
+  const node=(i,y)=>layered?i+area*(clamp(Math.round(y),MIN,MAX)-MIN):i
+  const source=node(start,startY),target=node(goal,goalY)
+  let head=0,tail=1,nearest=source,best=Infinity
   const gx=goal%W,gz=Math.floor(goal/W)
-  queue[0]=start;prev.fill(-1);prev[start]=start
+  queue[0]=source;prev.fill(-1,0,layered?capacity:area);prev[source]=source
   while(head<tail){
-    const i=queue[head++],x=i%W,z=Math.floor(i/W),distance=(gx-x)**2+(gz-z)**2
-    if(distance<best){nearest=i;best=distance}
-    if(i===goal)break
+    const current=queue[head++],i=layered?current%area:current
+    const y=map.gaps[i]?Math.floor(current/area)+MIN:map.surface[i]
+    const x=i%W,z=Math.floor(i/W),distance=(gx-x)**2+(gz-z)**2+(layered?(goalY-y)**2:0)
+    if(distance<best){nearest=current;best=distance}
+    if(current===target){nearest=current;break}
     // Vary tie breaks between equally short paths without changing reachability.
     const band=(Math.abs(gx-x)+Math.abs(gz-z)+variation)>>(2+(variation&1))
     const order=steps[variation?(variation+band)&3:side]
     for(let k=0;k<4;k++){
       const j=i+order[k]
-      if(prev[j]!==-1||j%W<2||j%W>=W-2||j<2*W||j>=(D-2)*W)continue
-      if(map.fixed[j]>1.02||Math.abs(map.surface[j]-map.surface[i])>1.01)continue
-      prev[j]=i;queue[tail++]=j
+      if(!layered&&prev[j]!==-1)continue
+      if(j%W<2||j%W>=W-2||j<2*W||j>=(D-2)*W||map.fixed[j]>1.02)continue
+      const h=ground(map,j,y)
+      if(Math.abs(h-y)>1.01)continue
+      const next=node(j,h)
+      if(layered&&(prev[next]!==-1||Math.min(ceiling(map,i,y),ceiling(map,j,h))<Math.max(y,h)+1.85))continue
+      prev[next]=current;queue[tail++]=next
     }
   }
   const path=[]
-  for(let i=nearest;i!==start;i=prev[i])path.push(i)
+  for(let i=nearest;i!==source;i=prev[i])path.push(i%area)
   return path
 }

@@ -1,3 +1,4 @@
+import {MIN,bit,column} from './soil.js'
 import {W,D,cell,rng} from './field.js'
 import {Mesh,tint,tau} from './mesh.js'
 const choose=(r,arr)=>arr[Math.floor(r()*arr.length)]
@@ -15,18 +16,28 @@ export function terrain(m,x0=0,z0=0,x1=W,z1=D){
    const biome=1+.066*Math.sin(x*.43+z*.2)+.042*Math.sin(.81*z-x*.2)
    const colour=tint(c,(.955+v*.09)*(road?1:biome))
    geo.quad([x,y,z],[x+1,y,z],[x+1,y,z+1],[x,y,z+1],colour,tex,x*32,z*32,32,32)
-   const edge=(xx,zz,x2,z2,bot,scale)=>{
-     if(y<=bot)return
+   if(m.gaps[i]){
+     const blocks=column(m,i)
+     for(let h=MIN;h<y;h++){
+       const below=h===MIN||!!(blocks&bit(h-1)),above=!!(blocks&bit(h))
+       if(below&&!above)geo.quad([x,h,z],[x+1,h,z],[x+1,h,z+1],[x,h,z+1],0x785639,4,x*32,z*32,32,32)
+       if(above&&!below)geo.quad([x,h,z+1],[x+1,h,z+1],[x+1,h,z],[x,h,z],0x503821,13)
+     }
+   }
+   const edge=(xx,zz,x2,z2,j,scale)=>{
+     const bot=m.gaps[j]?MIN:m.soil[j]
      for(let top=y;top>bot;top--){
+       const layer=bit(top-1)
+       if(m.gaps[i]&layer||top<=m.soil[j]&&!(m.gaps[j]&layer))continue
        const mid=Math.max(top-1,bot),c=tint(0x866043,scale*(top<0?.8:1))
        geo.quad([xx,top,zz],[x2,top,z2],[x2,mid,z2],[xx,mid,zz],c,13,(x+z)*52,top*47,53,(top-mid)*47)
        if(top===y&&top>=0&&!a)geo.quad([xx-.001*(z2-zz),top,zz+.001*(x2-xx)],[x2-.001*(z2-zz),top,z2+.001*(x2-xx)],[x2-.001*(z2-zz),top-.09,z2+.001*(x2-xx)],[xx-.001*(z2-zz),top-.09,zz+.001*(x2-xx)],0x777439,14)
      }
    }
-   if(x>0)edge(x,z,x,z+1,m.soil[i-1],1.1)
-   if(x<W-1)edge(x+1,z+1,x+1,z,m.soil[i+1],.72)
-   if(z>0)edge(x+1,z,x,z,m.soil[i-W],1.03)
-   if(z<D-1)edge(x,z+1,x+1,z+1,m.soil[i+W],.86)
+   if(x>0)edge(x,z,x,z+1,i-1,1.1)
+   if(x<W-1)edge(x+1,z+1,x+1,z,i+1,.72)
+   if(z>0)edge(x+1,z,x,z,i-W,1.03)
+   if(z<D-1)edge(x,z+1,x+1,z+1,i+W,.86)
  }
  return geo
 }

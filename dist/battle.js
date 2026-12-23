@@ -43,16 +43,17 @@ export class Battle{
   if(event==='shot'){
     const a=m.match.pawns[actorId]
     const dx=a.x-p.x,dz=a.z-p.z,d=Math.hypot(dx,dz)
-    sound.shot(a.pistol?5:a.role,d,(dx*Math.cos(p.yaw)+dz*Math.sin(p.yaw))/(d||1))
+    sound.shot(a.team,message.weapon,d,(dx*Math.cos(p.yaw)+dz*Math.sin(p.yaw))/(d||1))
     this.hud.shot(m,a,message.impact)
-  }else if(event==='earth'){sound.dig(message.build);this.hud.debris(m,message.cell,message.build)}
+  }else if(event==='earth'){sound.dig(message.build);this.hud.debris(m,message.cell,message.layer)}
   else if(event==='hit')sound.hit(message.lethal)
   else if(event==='wound')sound.hurt()
   else if(event==='step')sound.step(message.running)
+  else if(event==='bipod')sound.action()
   else if(event==='ping')sound.ping()
   else if(event==='flag')sound.signal(message.kind)
-  else if(event==='reload'||event==='seat')sound.action()
-  else if(event==='round'||event==='pin'||event==='returnBolt')sound.metal(event)
+  else if(event==='reload'||event==='seat'||event==='attach')sound.action()
+  else if(event==='round'||event==='pin'||event==='returnBolt'||event==='cover'||event==='feed')sound.metal(event)
   else if(event==='bolt')sound.bolt(m.cycleTime)
   else if(event==='toss'&&actorId===p.id)sound.throw()
   else if(event==='explosion'||event==='bounce'){
@@ -81,11 +82,13 @@ export class Battle{
    try{const promise=canvas.requestPointerLock();promise?.catch(()=>{})}catch{}
  }
  stop(){
+   sound.battlefield(false)
    this.status='off';$('loading').hidden=true;this.clear();game.className='';cancelAnimationFrame(this.frame)
    if(document.pointerLockElement===canvas)document.exitPointerLock()
  }
  pause(){
    if(this.status!=='play')return
+   sound.battlefield(false)
    this.status='pause';game.className='';this.clear()
    if(document.pointerLockElement===canvas)document.exitPointerLock()
    $('pauseTitle').textContent=this.network?'Match in progress':'Match paused'
@@ -95,7 +98,7 @@ export class Battle{
  resume(start=false){
    if(this.status==='off')return
    this.status='play';this.clear();$('pause').hidden=true;this.hovered=false
-   game.className='playing';sound.start()
+   game.className='playing';sound.start();sound.battlefield(true)
    if(!start)this.capture()
    this.last=performance.now()
    this.frame=requestAnimationFrame(t=>this.loop(t))
@@ -127,6 +130,10 @@ export class Battle{
      }
    }
    if(this.touch){
+     const mount=$('touch').querySelector('[data-act=bipod]')
+     mount.hidden=!m.gun.bipod||m.tool
+     const action=m.p.bipod?'Fold':'Bipod'
+     if(mount.textContent!==action)mount.textContent=action
      const sidearm=$('touch').querySelector('[data-act=sidearm]'),name=m.pistol&&!m.tool?'Primary':'Pistol'
      if(sidearm.textContent!==name)sidearm.textContent=name
    }
@@ -174,6 +181,7 @@ export class Battle{
      if(e.repeat)return
      const m=this.m
      switch(e.code){
+       case 'KeyB':this.controls.toggleBipod();break
        case 'KeyR':this.controls.reloadGun();break
        case 'KeyQ':this.controls.switchTool(!m.tool);break
        case 'Digit1':this.controls.equip(0);break
@@ -231,6 +239,7 @@ export class Battle{
      b.onpointerdown=e=>{
        e.preventDefault();b.setPointerCapture(e.pointerId)
        if(this.status!=='play')return
+       if(cmd==='bipod')this.controls.toggleBipod()
        if(cmd==='pause')this.pause()
        if(cmd==='sidearm')this.controls.equip(this.m.pistol&&!this.m.tool?0:1)
        if(cmd==='grenade')this.controls.prime()

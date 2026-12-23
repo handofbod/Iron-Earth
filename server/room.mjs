@@ -4,7 +4,7 @@ import {playerFrame,worldFrame} from './snapshot.mjs'
 import {defaultMap,mapInfo} from '../dist/maps.js'
 
 const held=['sprint','crouch','jump','right','fire']
-const edges=['tap','altTap','reload','prime','release']
+const edges=['tap','altTap','reload','prime','release','bipod']
 const axes=['forward','rightward']
 const look=['turnX','turnY']
 const allowed=new Set([...held,...edges,...axes,...look,'equip'])

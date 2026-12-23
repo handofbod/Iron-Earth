@@ -52,14 +52,14 @@ h2:after{content:"";height:1px;background:linear-gradient(90deg,#ffffff42,#fffff
 .factions button[aria-pressed=true] span{color:#ffd484}
 .factions button:hover:after,#roles button:hover:after{border-color:#edcc8dbd}
 #roles{display:grid;gap:calc(6 * var(--u))}
-#roles button{padding:0 calc(19 * var(--u));height:calc(62 * var(--u));text-align:left;gap:calc(19 * var(--u));background:linear-gradient(100deg,#20272ae8,#171d1fca);backdrop-filter:blur(8px)}
+#roles button{padding:0 calc(19 * var(--u));height:calc(51 * var(--u));text-align:left;gap:calc(14 * var(--u));background:linear-gradient(100deg,#20272ae8,#171d1fca);backdrop-filter:blur(8px)}
 #roles button:before{position:absolute;content:"";inset:0;z-index:-1;opacity:.085;background-image:url(assets/grit.png);mix-blend-mode:soft-light}
 #roles button:hover{background-color:#a2855f;box-shadow:inset 0 0 40px #ffffff09}
 #roles button[aria-pressed=true]{background:linear-gradient(98deg,#564329ef,#292820d9);box-shadow:inset calc(4 * var(--u)) 0 var(--gold);color:#ffcd77}
 #roles button[aria-pressed=true]:after{border-color:#e9b55ac7}
 #roles .insignia{width:calc(28 * var(--u));height:calc(28 * var(--u));color:#c5c9c7}
 #roles button[aria-pressed=true] .insignia,#roles button[aria-pressed=true] .gun{color:var(--gold)}
-#roles span{display:grid;gap:calc(4 * var(--u))}
+#roles span{display:grid;gap:calc(2 * var(--u))}
 #roles strong{font:calc(20.5 * var(--u))/1 var(--ui);text-transform:uppercase;letter-spacing:calc(1.05 * var(--u))}
 #roles small{font:calc(13.2 * var(--u))/1.13 var(--body);color:#b7bcbc}
 #roles button[aria-pressed=true] small{color:#e2d8c4}
@@ -119,6 +119,7 @@ output{font:14px var(--mono);min-width:4ch;text-align:right}
 #touch [data-act=reload]{bottom:17svh;right:calc(5vw + 34vmin)}
 #touch [data-act=sidearm]{bottom:33svh;right:calc(5vw + 31vmin)}
 #touch [data-act=grenade]{bottom:50svh;right:calc(5vw + 16vmin);color:#ffcf83}
+#touch [data-act=bipod]{bottom:56svh;right:4vw;color:var(--gold)}
 #touch [data-act=pause]{top:5svh;right:3vw;width:9vmin;height:9vmin}
 #mobileTip{display:none}
 @media(pointer:coarse){#mobileTip{display:block}}

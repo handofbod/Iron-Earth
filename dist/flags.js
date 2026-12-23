@@ -1,9 +1,10 @@
+import {ground} from './soil.js'
 import {bases,cell,D,trace} from './field.js'
 import {sides} from './arsenal.js'
 const adjective=['Allied','Axis']
 export const GOAL=3, LIMIT=720, RETURN=25
 const near=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
-export function standard(team){return {team,...bases[team],carrier:null,home:true,backAt:0}}
+export function standard(team){return {team,...bases[team],y:0,carrier:null,home:true,backAt:0}}
 export function spawnPoint(m,a){
   let best=-Infinity,spot
   for(let n=0;n<26;n++){
@@ -30,12 +31,12 @@ function reset(flag){Object.assign(flag,standard(flag.team))}
 export function drop(m,a){
   const f=m.flags[1-a.team]
   if(f.carrier!==a)return
-  f.carrier=null;f.x=a.x;f.z=a.z;f.backAt=m.time+RETURN
+  f.carrier=null;f.y=ground(m.map,cell(a.x,a.z),a.y);f.x=a.x;f.z=a.z;f.backAt=m.time+RETURN
   report(m,'drop',f.team,a)
 }
 function canReach(m,a,f,range){
   if(a.hp<=0||near(a,f)>range)return false
-  const y=m.map.surface[cell(f.x,f.z)]
+  const y=f.y??0
   if(Math.abs(y-a.y)>1.58)return false
   return !trace(m.map,a.x,a.y+1.22,a.z,f.x-a.x,y-a.y-.38,f.z-a.z,.99)
 }
@@ -46,10 +47,11 @@ export function flagsTick(m){
   }
   for(const f of m.flags){
     if(f.carrier){
-      f.x=f.carrier.x;f.z=f.carrier.z
+      f.y=f.carrier.y;f.x=f.carrier.x;f.z=f.carrier.z
       continue
     }
     if(!f.home){
+      f.y=ground(m.map,cell(f.x,f.z),f.y)
       const owner=m.pawns.find(a=>a.team===f.team&&canReach(m,a,f,2.07))
       if(owner||m.time>=f.backAt){
         if(owner)owner.returns++
@@ -60,7 +62,7 @@ export function flagsTick(m){
     }
     const grab=m.pawns.find(a=>a.team!==f.team&&canReach(m,a,f,1.95))
     if(grab){
-      f.home=false;f.carrier=grab;f.x=grab.x;f.z=grab.z;f.backAt=0
+      f.home=false;f.carrier=grab;f.y=grab.y;f.x=grab.x;f.z=grab.z;f.backAt=0
       grab.guard=0;grab.repath=0
       report(m,'take',f.team,grab)
     }

@@ -1,3 +1,5 @@
+import {FRAG} from './arsenal.js'
+import {ground,ceiling} from './soil.js'
 import {cell,clamp,inside,trace} from './field.js'
 export function launch(m,a,target=null){
   const y=a.human?m.players.get(a.id).eye:a.y+1.49
@@ -11,16 +13,17 @@ export function launch(m,a,target=null){
 }
 export function advance(map,q,dt){
   q.life-=dt
-  if(q.rest&&Math.abs(map.surface[cell(q.x,q.z)]+.1-q.y)<.03)return
+  if(q.rest&&Math.abs(ground(map,cell(q.x,q.z),q.y)+.1-q.y)<.03)return
   q.rest=false
   q.vy-=13.6*dt
   const nx=q.x+q.vx*dt,nz=q.z+q.vz*dt
-  const blocked=(x,z)=>!inside(x,z)||map.surface[cell(x,z)]>q.y-.078
+  const blocked=(x,z)=>!inside(x,z)||ground(map,cell(x,z),q.y)>q.y-.078||ceiling(map,cell(x,z),q.y)<q.y+.078
   let hit=false
   if(blocked(nx,q.z)){q.vx*=-.44;hit=true}else q.x=nx
   if(blocked(q.x,nz)){q.vz*=-.44;hit=true}else q.z=nz
+  const i=cell(q.x,q.z),floor=ground(map,i,q.y)+.1,roof=ceiling(map,i,q.y)-.1
   q.y+=q.vy*dt
-  const floor=map.surface[cell(q.x,q.z)]+.1
+  if(q.y>roof){q.y=roof;q.vy=-Math.abs(q.vy)*.29;hit=true}
   if(q.y<floor){
     q.y=floor;hit=q.vy< -1.6||hit
     q.vy=Math.max(0,-q.vy*.29);q.vx*=.63;q.vz*=.63
@@ -41,7 +44,7 @@ export function ordnance(m,dt){
       const dx=a.x-q.x,dy=a.y+.96-q.y,dz=a.z-q.z,d=Math.hypot(dx,dy,dz)
       if(d>8.4||trace(m.map,q.x,q.y+.14,q.z,dx,dy-.14,dz,.99))continue
       const power=(a.human&&a!==q.owner?59:147)*clamp((8.4-d)/6.9,0,1)
-      m.damage(a,q.owner,power,false,6,q)
+      m.damage(a,q.owner,power,false,FRAG,q)
     }
   }
 }

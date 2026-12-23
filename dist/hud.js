@@ -1,8 +1,22 @@
+import {bipodLimit} from './player.js'
 import {mission,noticeText,flagStatus,GOAL,LIMIT} from './flags.js'
 import {launch,advance} from './ordnance.js'
-import {roles,sides,shortName} from './arsenal.js'
+import {roles,sides,shortName,FRAG} from './arsenal.js'
+import {feed} from './reload.js'
 import {W,D,clamp,cell,visible,bases,trace} from './field.js'
 const gold='#ffcd74',white='#f7f5e9',sky='#91d7ff',red='#ff9679',shade='#0b1015b8'
+function reloadLabel(m,u){
+ if(m.action==='belt'){
+   const belt=feed.belt
+   if(u<belt.open)return 'OPENING COVER'
+   if(u<belt.attach)return m.side?'CHANGING DRUM':'CHANGING BOX'
+   if(u<belt.feed)return 'FEEDING BELT'
+   if(u<belt.seat)return 'CLOSING COVER'
+   return 'CHARGING'
+ }
+ if(m.action==='single')return m.loaded<m.loading?'LOADING  '+m.loaded+' / '+m.loading:'CLOSING BOLT'
+ return m.action==='clip'||m.action==='stripper'?'LOADING CLIP':'CHANGING MAG'
+}
 export function board(m,live=false){
  const team=t=>`<section class="team" style="--team:${t===m.side?sky:red}"><h4>${sides[t]}<span>${m.match.scores[t]}</span></h4><div>Soldier<span>CAP</span><span>K</span><span>D</span></div>`+
   m.match.pawns.filter(a=>a.team===t).sort((a,b)=>b.captures-a.captures||b.kills-a.kills).map(a=>`<div class="${a===m.p?'me':a.human?'human':''}">${a===m.p?'You':a.human?'★ '+a.name:a.name}<span>${a.captures}</span><span>${a.kills}</span><span>${a.deaths}</span></div>`).join('')+'</section>'
@@ -28,7 +42,7 @@ export class HUD{
    const hit=b.victimId!==undefined
    if(a===m.p&&(b.wall||hit)&&b.len<60)this.chip(m,b.x,b.y,b.z,6,hit?'#f9d397':'#bc9a69')
  }
- debris(m,i,build){this.chip(m,i%W+.5,m.match.map.soil[i]+(build?0:.67),Math.floor(i/W)+.5,14,'#91613a')}
+ debris(m,i,layer){this.chip(m,i%W+.5,layer+.5,Math.floor(i/W)+.5,14,'#91613a')}
  chip(m,x,y,z,n,c){
   for(let j=0;j<n;j++)this.chips.push({x,y,z,vx:Math.random()*3-1.5,vy:Math.random()*2.8,vz:Math.random()*3-1.5,t:m.match.time,c})
  }
@@ -189,17 +203,17 @@ export class HUD{
  highlight(m){
    const q=m.toolTarget()
    if(!q)return
-   const {x,z,h}=q
-   const pts=[[x,h,z],[x+1,h,z],[x+1,h,z+1],[x,h,z+1],[x,h-1,z],[x+1,h-1,z],[x+1,h-1,z+1],[x,h-1,z+1]].map(v=>this.project(...v))
-   const col=q.canDig?'#ffda8df2':'#ff9679'
-   for(let i=0;i<4;i++){
-     const a=pts[i],b=pts[(i+1)%4]
-     if(a&&b)this.line(a.x,a.y,b.x,b.y,col,2)
-     if(!q.nx&&!q.nz)continue
-     const c=pts[i+4],d=pts[4+(i+1)%4]
-     if(a&&c)this.line(a.x,a.y,c.x,c.y,col,1)
-     if(c&&d)this.line(c.x,c.y,d.x,d.y,col,1)
+   const cube=(x,y,z,col,width)=>{
+     const pts=[]
+     for(let i=0;i<8;i++)pts.push(this.project(x+(i&1),y+((i>>1)&1),z+(i>>2)))
+     for(let i=0;i<8;i++)for(const offset of [1,2,4]){
+       if(i&offset)continue
+       const a=pts[i],b=pts[i+offset]
+       if(a&&b)this.line(a.x,a.y,b.x,b.y,col,width)
+     }
    }
+   if(q.canBuild)cube(q.bx,q.by,q.bz,'#96eabdcc',1.3)
+   cube(q.x,q.layer,q.z,q.canDig?'#ffda8df2':'#ff9679',2)
  }
  score(m,small,scope){
    const {match}=m
@@ -237,7 +251,7 @@ export class HUD{
      const friend=f.team===m.side||home
      const point=home?bases[p.team]:f,dx=point.x-p.x,dz=point.z-p.z,dist=Math.hypot(dx,dz)
      if(dist<1.4)return
-     const y=f.carrier&&!home?f.carrier.y+4.13:match.map.surface[cell(point.x,point.z)]+(f.home||home?5.44:3.22)
+     const y=f.carrier&&!home?f.carrier.y+4.13:(home||f.home?5.44:f.y+3.22)
      const q=this.project(point.x,y,point.z)
      const dir=Math.sin(Math.atan2(dx,-dz)-p.yaw)>0?1:-1
      const edge=!q||q.x<36||q.x>w-36
@@ -364,7 +378,8 @@ export class HUD{
      if(m.frag>0)this.text((m.headshot?'HEADSHOT':'ELIMINATED')+'   '+m.lastKill.toUpperCase(),X,Y+78,20,gold)
      if(m.warning>0)this.text(m.reason.toUpperCase(),X,Y+42,17,gold)
      if(m.reload>0){
-       this.text(m.action==='single'?'LOADING ROUNDS':m.action==='clip'||m.action==='stripper'?'LOADING CLIP':m.action==='belt'?'LOADING BELT':'CHANGING MAG',X,Y+42,16);this.rect(X-52,Y+57,104,3,'#181b18');this.rect(X-52,Y+57,104*(1-m.reload/m.reloadTime),3,gold)
+       const u=1-m.reload/m.reloadTime
+       this.text(reloadLabel(m,u),X,Y+42,16);this.rect(X-52,Y+57,104,3,'#181b18');this.rect(X-52,Y+57,104*u,3,gold)
      }else if(m.priming){
        const cue=Math.min(Y+h*.235,h-104)
        this.rect(X-73,cue-13,146,26,shade)
@@ -397,11 +412,21 @@ export class HUD{
     this.rect(inset,base-59,bar+20,60,'#0b1115a6')
     this.rect(inset+12,base-38,18,6,white);this.rect(inset+18,base-44,6,18,white)
     this.text(Math.ceil(p.hp),inset+39,base-36,25,white,'left')
-    this.text(p.crouch?'CROUCHED':roles[p.role].toUpperCase(),inset+bar+9,base-35,small?13:16,'#e7ded0','right')
+    this.text(p.crouch?'CROUCHED':roles[p.role].toUpperCase(),inset+bar+9,base-35,small?11:16,'#e7ded0','right')
     this.rect(inset+10,base-16,bar,5,'#dddddd55');this.rect(inset+10,base-16,bar*p.hp/100,5,p.hp<35?red:white)
     const right=w-inset
+     if(m.gun.bipod&&!m.tool&&!m.priming&&(p.bipod||m.support())){
+       const y=base-104
+       this.rect(right-bar-20,y-15,bar+20,28,shade)
+       this.text((touch?'':'B   ')+(p.bipod?'FOLD BIPOD':'DEPLOY BIPOD'),right-11,y,14,gold,'right')
+       if(p.bipod){
+         const x=right-bar+16
+         this.line(x-24,y,x+24,y,white,2)
+         this.circle(x+24*(p.yaw-p.bipod.yaw)/bipodLimit,y,4,gold)
+       }
+     }
     this.rect(right-bar-20,base-59,bar+20,60,'#0b1115a6')
-    const frag=shortName(m.side,6).toUpperCase()
+    const frag=shortName(m.side,FRAG).toUpperCase()
     this.rect(right-bar-20,base-85,bar+20,24,'#0b1115a6')
     this.text((touch?'':'G   ')+frag+'  × '+m.grenades,right-11,base-73,14,m.grenades?gold:'#c2bcae','right')
     if(!small)this.text(m.tool?'2   SHOVEL':m.pistol?'1   PRIMARY':'3   SIDEARM',right-bar-9,base-73,14,white,'left')
@@ -415,7 +440,7 @@ export class HUD{
       this.text('ENTRENCHING TOOL',right-13,base-14,16,white,'right')
     }
     if(!touch&&!small&&(match.time<14||m.tool||!locked&&match.time<25)){
-      const txt=m.tool?'LMB  Dig     /     RMB  Place soil     /     Q  Weapon':!locked?'Click for mouse look    /    Arrows to turn    /    P  Pause':'WASD  Move    /    RMB  Aim    /    2  Shovel    /    Hold G  Grenade    /    Esc  Pause'
+      const txt=m.tool?'LMB  Dig gold block     /     RMB  Build in green space     /     Q  Weapon':!locked?'Click for mouse look    /    Arrows to turn    /    P  Pause':'WASD  Move    /    RMB  Aim    /    2  Shovel    /    Hold G  Grenade    /    Esc  Pause'
       this.text(txt,X,base-15,14,white,'center','Inter')
     }
    }else{

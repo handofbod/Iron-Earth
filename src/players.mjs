@@ -23,7 +23,7 @@ function lane(humans=opponents){
   return {match,a,b,events}
 }
 
-for(const invalid of [{team:2,role:0},{team:1,slot:8,role:0},{team:0,role:5}]){
+for(const invalid of [{team:2,role:0},{team:1,slot:8,role:0},{team:0,role:6}]){
   assert.throws(()=>new Match({humans:[invalid]}),RangeError)
 }
 assert.throws(()=>new Match({humans:[opponents[0],opponents[0]]}),/Duplicate/)

@@ -4,6 +4,7 @@ import {createServer} from 'node:http'
 import WebSocket from 'ws'
 import {attachMultiplayer} from '../server/multiplayer.mjs'
 import {PROTOCOL} from '../dist/protocol.js'
+import {GUNNER} from '../dist/arsenal.js'
 
 const server=createServer()
 const {rooms}=attachMultiplayer(server)
@@ -59,7 +60,7 @@ try{
   const lobby=await b.next('lobby',m=>m.other.deployed)
   assert.equal(lobby.mapId,initial.mapId)
   assert.equal(lobby.canChooseMap,false)
-  b.send({type:'deploy',team:1,role:0})
+  b.send({type:'deploy',team:1,role:GUNNER})
   const guest=await b.next('state')
   assert.equal(guest.mapId,initial.mapId)
   assert.notEqual(initial.id,guest.id)
@@ -79,7 +80,7 @@ try{
   assert.deepEqual(remote.pawns,own.pawns)
   assert.equal(remote.pawns.filter(p=>p[2]).length,2)
   assert.notEqual(own.pawns[guest.id][6],guest.pawns[guest.id][6])
-  assert.ok(remote.events.some(e=>e.type==='shot'&&e.actorId===guest.id))
+  assert.ok(remote.events.some(e=>e.type==='shot'&&e.actorId===guest.id&&e.weapon===GUNNER))
   a.close()
   await b.next('lobby',m=>!m.other)
   await b.next('state',f=>f.pawns.filter(p=>p[2]).length===1)
