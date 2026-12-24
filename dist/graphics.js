@@ -1,3 +1,6 @@
+import {W,D} from './field.js'
+import {soldierShadows,shadowScale} from './lighting.js'
+
 // Hardware path. The world and the fallback rasteriser share the same vertex
 // stream, projection, textures, light map and camera. The sky is behind this layer.
 export const vertex=`#version 300 es
@@ -41,6 +44,7 @@ flat in int tile;
 flat in vec3 colour;
 uniform sampler2D atlas;
 uniform sampler2D lightMap;
+uniform sampler2D shadows;
 uniform vec4 flares[4];
 in vec3 worldPos;
 out vec4 frag;
@@ -50,10 +54,12 @@ void main(){
    vec2 repeatUV=fract(uv0/128.);
    vec2 texuv=vec2(repeatUV.x,(float(tile)+repeatUV.y)/16.);
    light=texture(atlas,texuv).r*1.9921875;
-   if(tile==15&&light<.24)discard;
+   if(tile==15&&light<.46)discard;
    if(tile>0&&tile<=5){
      float shade=texture(lightMap,uv0/vec2(4096.,8192.)).r*1.9921875;
-     sky=mix(vec3(.89,1.,1.2),vec3(1.055,1.02,.93),smoothstep(.5,1.1,shade));
+     float shadow=texture(shadows,worldPos.xz/vec2(${W}.,${D}.)).r;
+     shade=mix(shade,min(shade,.49),shadow);
+     sky=mix(vec3(.86,.98,1.19),vec3(1.076,1.012,.89),smoothstep(.5,1.12,shade));
      light*=shade;
    }
  }
@@ -62,8 +68,12 @@ void main(){
    vec3 diff=worldPos-flares[i].xyz;
    surface+=vec3(1.,.55,.18)*colour*flares[i].w/(1.+dot(diff,diff));
  }
- float fog=clamp(.0078*(depth-5.),0.,.965);
- frag=vec4(mix(surface,vec3(.77,.80,.81),fog),1.);
+ // Low dust hangs in the lanes. Let high roofs retain more contrast.
+ float lowAir=1.-smoothstep(1.,11.,worldPos.y);
+ float distanceThroughAir=max(0.,depth-4.)*(.0066+.0026*lowAir);
+ float fog=1.-exp(-distanceThroughAir*(.78+.49*distanceThroughAir));
+ vec3 haze=mix(vec3(.62,.69,.73),vec3(.775,.756,.694),lowAir);
+ frag=vec4(mix(surface,haze,fog),1.);
 }`
 const start=20*1024*1024
 export class Graphics{
@@ -90,8 +100,11 @@ export class Graphics{
     gl.enableVertexAttribArray(index)
     gl.vertexAttribPointer(index,size,gl.FLOAT,false,28,offset)
   }
-  this.textures=[gl.createTexture(),gl.createTexture()]
+  this.textures=[gl.createTexture(),gl.createTexture(),gl.createTexture()]
   gl.uniform1i(this.uniform.atlas,0);gl.uniform1i(this.uniform.lightMap,1)
+  gl.uniform1i(gl.getUniformLocation(program,'shadows'),2)
+  this.shadows=new Uint8Array(W*D*shadowScale*shadowScale)
+  this.texture(2,W*shadowScale,D*shadowScale,this.shadows)
  }
  texture(i,w,h,data){
    const g=this.gl
@@ -104,6 +117,10 @@ export class Graphics{
  resize(w,h){this.canvas.width=w;this.canvas.height=h;this.gl.viewport(0,0,w,h)}
  lighting(r,g,b){this.gl.uniform3f(this.uniform.illumination,r,g,b)}
  lights(m){
+   soldierShadows(m,this.shadows)
+   const gl=this.gl
+   gl.activeTexture(gl.TEXTURE2)
+   gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,W*shadowScale,D*shadowScale,gl.RED,gl.UNSIGNED_BYTE,this.shadows)
    const list=new Float32Array(16)
    let i=0
    for(const q of m.blasts)if(i<16&&m.time-q.time<.32){

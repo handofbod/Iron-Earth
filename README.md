@@ -1,6 +1,6 @@
 # Iron Earth • Normandy 1944
 
-A browser FPS set in fictionalised Normandy battlefields. Choose a map, faction and role, then select **Deploy solo** for an 8 vs 8 match with seven friendly bots and eight opponents. The game runs in your browser. **Multiplayer is coming soon** and is disabled for this playtest.
+A browser FPS set in fictionalised Normandy battlefields. Choose a map, faction and role, then select **Deploy solo** for a 12 vs 12 match with eleven friendly bots and twelve opponents. The game runs in your browser. **Multiplayer is coming soon** and is disabled for this playtest.
 
 ## Static hosting
 
@@ -24,9 +24,9 @@ Use **Select map** on the deployment screen to preview and choose a map. Each pr
 
 Take the enemy flag by approaching it and carry it to your flag post. Your own flag must be home to score. A dead carrier drops the flag. An owner can touch it to return it, an opponent can pick it up again, and an unattended flag returns automatically after 25 seconds. The first team to three captures wins. The team in the lead after 12 minutes also wins. A tie goes to sudden death. Kills do not score.
 
-Every soldier spawns at a random clear spot inside their team's 34 × 10 metre camp. Spawn protection for the player lasts 3.2 seconds and ends early on firing, throwing a grenade or taking a flag. Blue markers indicate your side. Red markers indicate opponents. The large map shows the current position of both flags.
+Each team deploys in its 34 × 10 metre camp. When enemies push into camp or cover it from a distance, reinforcements can arrive behind either flank. The game checks for clear ground, a route back to the flag, enemy sightlines, nearby grenades and recent deaths after spawning. The original camp still replenishes ammunition. Spawn protection for the player lasts 3.2 seconds and ends early on firing, throwing a grenade or taking a flag. Blue markers indicate your side. Red markers indicate opponents. The large map shows the current position of both flags.
 
-Bots rotate patrol duty, reinforce threatened flags and assign escorts and recovery teams as flags move. They share recent sightings and casualty locations. Advancing bots favour cover and spread out to avoid crowded or recently contested approaches. A wounded bot can seek cover. The same map can play differently from round to round.
+Bots rotate patrol duty, reinforce threatened flags and assign escorts and recovery teams as flags move. They share recent sightings and casualty locations. Advancing bots favour cover and spread out to avoid crowded or recently contested approaches. Bots fire longer bursts at close range, and marksmen can engage from farther away. Breaking their line of sight resets their aim. A wounded bot can seek cover. The same map can play differently from round to round.
 
 ## Controls
 
@@ -67,6 +67,8 @@ Times run from the start of the reload until the weapon can fire again. A reload
 | Machine Gunner | Browning M1919 | 100 | 6.5 s | MG 42 | 50 | 5.5 s |
 | Sidearm | M1911A1 | 7 | 1.6 s | Walther P38 | 8 | 1.5 s |
 
+The M1 Garand ejects its clip with a ping when the final round fires. You can hear nearby riflemen's clips too.
+
 The rifleman's Kar98k uses a stripper clip only when empty with at least five rounds in reserve. With one to four rounds to load, the soldier inserts each cartridge by hand. A top-up takes 0.9 seconds to open and close the bolt plus 0.6 seconds per round. Four loose rounds take 3.3 seconds, slightly longer than a full clip.
 
 Scoped rifles always load individual rounds, with the same 0.9 seconds for the bolt plus 0.54 seconds per round for the Springfield or 0.56 for the scoped Kar98k. Switching equipment interrupts a reload. You keep any rounds already inserted.
@@ -90,12 +92,12 @@ Serving the static files in `dist/` over HTTP or HTTPS supports solo play withou
 - `flags.js` handles objective rules, `tactics.js` assigns duties and waypoints, `squad.js` runs bot movement and combat, and `ordnance.js` handles grenades.
 - `scenery.js`, `mesh.js` and `models.js` build the world and weapon models. `arms.js` builds the first-person gloves, finger poses and sleeves. `scene.js` animates them and positions each sleeve from its wrist. `lighting.js` shades static meshes and generates the ground shadow map when terrain changes.
 - `soldiers.js` builds the soldiers seen on the battlefield. Bots and other players share uniform and limb meshes by faction, with equipment and primary weapons per role. The renderer solves knee and boot positions from the stride and stance. It uses the same shoulder pivot for the weapon, grip and muzzle flash. The multiplayer client interpolates stride with position between snapshots.
-- `graphics.js` handles WebGL 2 and dynamic light sources. `raster.js` also supports the WebAssembly fallback. Both use the same meshes, camera, scene lighting and shadow atlas.
+- `graphics.js` handles WebGL 2, moving soldier shadows, low dust haze and dynamic light sources. `raster.js` also supports the WebAssembly fallback. Both use the same meshes, camera, scene lighting and shadow atlas.
 - `battle.js` handles input, audio events and the game loop. `thumbstick.js` tracks the two touch controls independently. `hud.js` draws markers, maps, effects and scores.
 - `gunfire.js` generates original samples for each primary and sidearm. `sound.js` handles stereo positioning, distance and the ambient mix of wind, distant bursts and artillery. The master volume and mute controls apply to all sounds.
 - `network.js` connects to the same origin at `/match`, keeps the local view up to date and sends controls. `protocol.js` defines the shared frame schema.
 - `server/multiplayer.mjs` manages WebSocket connections and the fixed clock. `server/room.mjs` owns room membership and input processing. `server/snapshot.mjs` selects the shared state and each recipient's private fields.
-- `arsenal.js` contains weapon values and menu silhouettes. `reload.js` shares reload timings between the simulation, HUD and weapon animations. `art.js` renders the title and faction emblems. The faction artwork and sky are original generated assets. Licences for bundled fonts are in `dist/vendor/`.
+- `arsenal.js` contains weapon values. `weapon-profiles.js` draws the menu silhouettes from traced side views. The [weapon references and credits](dist/weapon-credits.html) list the source and licence for each profile. `reload.js` shares reload timings between the simulation, HUD and weapon animations. `art.js` renders the title and faction emblems. The faction artwork and sky are original generated assets. Licences for bundled fonts are in `dist/vendor/`.
 
 The server runs one 60 Hz simulation per active room. Clients receive 20 updates per second, interpolate movement and apply mouse look immediately. The server decides movement, shots, damage, objectives, respawns and soil edits. Joining clients receive all altered cells, followed by ordered edits. Scoreboard totals follow soldier slots across changes of controller. Audio and sensitivity settings persist locally.
 
@@ -117,7 +119,7 @@ For local development with the Node.js server, set `multiplayerEnabled` in `dist
 
 1. Choose **Host multiplayer**. Copy the invite link or share the six-character room code. The code stays on the battlefield HUD while the second seat is open. You can also find it in the Esc menu. On a local-only server, **Open a second tab** lets you try both seats on one computer.
 2. The second player opens the invite or chooses **Join game** and enters the code on the same server. The guest starts with the opposite faction selected. Both players can choose either faction and any role.
-3. The host can change maps until either player deploys. Guests automatically use the room's map. Choose **Deploy** independently. The first deployment starts the match with 15 bots. A second deployment replaces a bot at camp without restarting the match. A late join includes all terrain edits. A star identifies the other player on the scoreboard.
+3. The host can change maps until either player deploys. Guests automatically use the room's map. Choose **Deploy** independently. The first deployment starts the match with 23 bots. A second deployment replaces a bot at a safe spawn without restarting the match. A late join includes all terrain edits. A star identifies the other player on the scoreboard.
 4. Esc opens the menu and stops your inputs. The match continues. You can copy the invite here too. If someone leaves, a bot takes over their soldier and the other player can keep playing. The last departure closes the room.
 
 **Play again** after the final score starts or joins a fresh round in the same room. **Leave match** and **Change loadout** return to the main menu and release the seat. A disconnected player can use the invite again while the room still exists. Rejoining assigns a new deployment, with no reserved seat or account.
@@ -149,20 +151,20 @@ const match = new Match({
 })
 match.tick(1 / 60, {
   0: {forward: 1, sprint: true},
-  8: {rightward: -1, crouch: true, equip: 1}
+  12: {rightward: -1, crouch: true, equip: 1}
 })
 ```
 
-- Each team has slots 0–7. The stable soldier ID is `team * 8 + slot`. Unassigned slots run bot AI. Use `match.players.get(id)` for the human controller and `match.pawns[id]` for its soldier.
+- Each team has slots 0–11. The stable soldier ID is `team * 12 + slot`. Unassigned slots run bot AI. Use `match.players.get(id)` for the human controller and `match.pawns[id]` for its soldier.
 - Pass one frame of inputs keyed by ID to each tick. Missing input means neutral controls. Send held movement, stance, fire and aim (`right`) each tick. Send look deltas (`turnX`, `turnY`), `tap`, `altTap`, `equip`, `reload`, `prime` and `release` only on the relevant tick. Equipment indices 0, 1 and 2 select primary, pistol and shovel.
 - The simulation resolves actions in soldier ID order. Each action sees earlier edits and damage from the same tick. The optional `emit(event)` callback receives shared events such as shots and flag changes. Events with a `recipientId` belong only to that player.
-- Run `node src/players.mjs` for the local two-controller checks, including a complete seeded 60 Hz round with 14 bots. Both human slots receive scripted inputs.
+- Run `node src/players.mjs` for the local two-controller checks, including a complete seeded 60 Hz round with 22 bots. Both human slots receive scripted inputs.
 
 ### Regression reference and performance
 
 The offline v0.2 reference is Git commit `206d1a7`. Commit `4be77b9` adds tests and the benchmark to that version. To compare performance on the same machine, run `node scripts/benchmark.mjs` at each revision with other heavy workloads closed. The current branch also provides `npm run benchmark`.
 
-The benchmark reports median, 95th and 99th percentile milliseconds for seeded 60 Hz simulation ticks with 15 bots, terrain shadow calculation and an uncached 800 × 480 static WASM frame. The engineer alternates digging and filling in the second scenario. These measurements exclude browser compositing and WebGL. To check interactive performance, deploy with `npm run dev`, press V and compare the same renderer, resolution, location and terrain activity.
+The benchmark reports median, 95th and 99th percentile milliseconds for seeded 60 Hz simulation ticks with 23 bots, terrain shadow calculation and an uncached 800 × 480 static WASM frame. The engineer alternates digging and filling in the second scenario. These measurements exclude browser compositing and WebGL. To check interactive performance, deploy with `npm run dev`, press V and compare the same renderer, resolution, location and terrain activity.
 
 For rasterizer changes only, run `npm ci` followed by `npm run raster` (requires access to the npm registry).
 

@@ -23,37 +23,37 @@ function lane(humans=opponents){
   return {match,a,b,events}
 }
 
-for(const invalid of [{team:2,role:0},{team:1,slot:8,role:0},{team:0,role:6}]){
+for(const invalid of [{team:2,role:0},{team:1,slot:12,role:0},{team:0,role:6}]){
   assert.throws(()=>new Match({humans:[invalid]}),RangeError)
 }
 assert.throws(()=>new Match({humans:[opponents[0],opponents[0]]}),/Duplicate/)
 {
   const {match,a,b,events}=lane([{team:1,slot:5,role:0},{team:0,slot:2,role:4}])
-  assert.deepEqual([...match.players.keys()],[2,13])
-  assert.equal(match.pawns.length,16)
-  assert.equal(match.bots.length,14)
-  assert.equal(match.bots.filter(p=>p.team===0).length,7)
+  assert.deepEqual([...match.players.keys()],[2,17])
+  assert.equal(match.pawns.length,24)
+  assert.equal(match.bots.length,22)
+  assert.equal(match.bots.filter(p=>p.team===0).length,11)
   assert.equal(match.pawns[2],a.p)
-  assert.equal(match.pawns[13],b.p)
+  assert.equal(match.pawns[17],b.p)
   assert.notEqual(a.slots,b.slots)
   assert.equal(a.soil,8)
   assert.equal(b.soil,2)
-  step(match,1,{2:{forward:1,turnX:.1,jump:true},13:{rightward:1,crouch:true,equip:1}})
+  step(match,1,{2:{forward:1,turnX:.1,jump:true},17:{rightward:1,crouch:true,equip:1}})
   assert.ok(a.p.z<36.5&&a.p.y>0)
   assert.equal(a.p.yaw,.1)
   assert.equal(b.p.yaw,Math.PI)
   assert.ok(b.p.x<48.5&&b.p.crouch&&b.p.grounded)
   assert.ok(!a.pistol&&b.pistol)
-  assert.deepEqual(events.filter(e=>e.type==='switch').map(e=>e.recipientId),[13])
+  assert.deepEqual(events.filter(e=>e.type==='switch').map(e=>e.recipientId),[17])
   const previous=b.p.x
   step(match,18,{2:{right:true}})
   assert.equal(b.p.x,previous)
   assert.ok(!b.p.crouch&&a.aim>.9&&b.aim===0)
-  step(match,1,{13:{tap:true}})
+  step(match,1,{17:{tap:true}})
   assert.equal(b.ammo,b.gun.mag-1)
   assert.equal(b.slots[1].ammo,b.ammo)
   assert.equal(a.ammo,a.gun.mag)
-  step(match,1,{13:{reload:true},2:{prime:true}})
+  step(match,1,{17:{reload:true},2:{prime:true}})
   step(match,12)
   assert.ok(b.reload>0&&!a.reload&&a.priming&&!b.priming)
   step(match,1,{2:{release:true}})
@@ -69,7 +69,7 @@ console.log('Human slots, movement, stance, independent equipment, actions and g
   const {match,a,b,events}=lane()
   // A crouching target leaves the standing head line clear.
   a.p.pitch=0
-  step(match,1,{8:{crouch:true}})
+  step(match,1,{12:{crouch:true}})
   assert.equal(a.sight().victim,null)
   assert.ok(launch(match,b.p).y<launch(match,a.p).y)
   a.p.pitch=-.058
@@ -81,8 +81,8 @@ console.log('Human slots, movement, stance, independent equipment, actions and g
   assert.equal(a.p.hp,100)
   assert.ok(a.hit>0&&b.hurt>0&&a.hurt<=0&&b.hit<=0)
   assert.deepEqual(events.filter(e=>e.type==='hit').map(e=>e.recipientId),[0])
-  assert.deepEqual(events.filter(e=>e.type==='wound').map(e=>e.recipientId),[8])
-  step(match,1,{8:{tap:true}})
+  assert.deepEqual(events.filter(e=>e.type==='wound').map(e=>e.recipientId),[12])
+  step(match,1,{12:{tap:true}})
   assert.equal(a.p.hp,0)
   assert.equal(a.killer,b.p.name)
   assert.equal(b.p.kills,1)
@@ -104,8 +104,8 @@ console.log('Human slots, movement, stance, independent equipment, actions and g
   const {match,a,b}=lane([{team:0,role:1},{team:0,role:2,slot:1}])
   assert.equal(a.sight().victim,null)
   assert.equal(match.damage(b.p,a.p,100),false)
-  assert.equal(match.bots.filter(p=>p.team===0).length,6)
-  assert.equal(match.bots.filter(p=>p.team===1).length,8)
+  assert.equal(match.bots.filter(p=>p.team===0).length,10)
+  assert.equal(match.bots.filter(p=>p.team===1).length,12)
   Object.assign(a.p,bases[1])
   step(match)
   assert.equal(flagStatus(a,1),'CARRYING')
@@ -137,7 +137,7 @@ console.log('Human slots, movement, stance, independent equipment, actions and g
   assert.equal(match.flags[0].carrier,null)
   assert.ok(!match.flags[0].home)
   assert.equal(b.source,Math.PI/2)
-  assert.equal(events.find(e=>e.kind==='drop').actorId,8)
+  assert.equal(events.find(e=>e.kind==='drop').actorId,12)
   assert.equal(events.find(e=>e.type==='explosion').actorId,0)
 }
 console.log('PvP hits, respawn isolation, friendly protection, player-specific HUD and flag outcomes passed')
@@ -147,7 +147,7 @@ console.log('PvP hits, respawn isolation, friendly protection, player-specific H
   // Both aim at the same patch. The second player must see the first edit this tick.
   Object.assign(b.p,{z:32.5,pitch:-.65})
   a.p.pitch=-.65
-  step(match,1,{0:{equip:2},8:{equip:2}})
+  step(match,1,{0:{equip:2},12:{equip:2}})
   step(match,17)
   const i=a.toolTarget().i
   assert.equal(b.toolTarget().i,i)
@@ -155,9 +155,9 @@ console.log('PvP hits, respawn isolation, friendly protection, player-specific H
   const scene=new Scene({ptr:0,reset(){},lightMap(){},mesh(){return {offset:0}}})
   scene.load(a)
   const cached=new Map(scene.chunks)
-  step(match,1,{0:{tap:true},8:{altTap:true}})
+  step(match,1,{0:{tap:true},12:{altTap:true}})
   const edits=events.filter(e=>e.type==='earth')
-  assert.deepEqual(edits.map(e=>[e.actorId,e.cell,e.version,e.height]),[[0,i,1,-1],[8,i,2,0]])
+  assert.deepEqual(edits.map(e=>[e.actorId,e.cell,e.version,e.height]),[[0,i,1,-1],[12,i,2,0]])
   assert.equal(match.map.soil[i],0)
   assert.equal(match.map.surface[i],0)
   assert.equal(match.map.altered[i],1)
@@ -168,7 +168,7 @@ console.log('PvP hits, respawn isolation, friendly protection, player-specific H
   assert.equal(b.soil,1)
   assert.equal(a.mined,1)
   assert.equal(b.placed,1)
-  step(match,15,{0:{tap:true},8:{altTap:true}})
+  step(match,15,{0:{tap:true},12:{altTap:true}})
   assert.equal(a.mined,2)
   assert.equal(b.placed,1)
   match.damage(a.p,b.p,100)
@@ -185,18 +185,18 @@ console.log('Concurrent terrain changes, independent cooldowns and persistent so
   const match=new Match({
     seed:452,humans:[{team:0,role:1},{team:1,role:2}],
     emit:event=>{
-      if(event.type==='shot'&&(event.actorId===0||event.actorId===8))shots[event.actorId/8]++
+      if(event.type==='shot'&&(event.actorId===0||event.actorId===12))shots[event.actorId/12]++
     }
   })
   for(let i=0;i<60*1050&&!match.ended;i++){
     const a=i%360,b=i%420
     match.tick(dt,{
       0:{forward:1,sprint:a<100,fire:a>100&&a<320,turnX:a===0?.1:0},
-      8:{rightward:b<120?1:-.2,forward:1,crouch:b<60,fire:b>80,turnX:b===0?-.1:0}
+      12:{rightward:b<120?1:-.2,forward:1,crouch:b<60,fire:b>80,turnX:b===0?-.1:0}
     })
   }
   assert.ok(match.ended&&match.scores.includes(GOAL))
-  assert.equal(match.bots.length,14)
+  assert.equal(match.bots.length,22)
   assert.ok(shots.every(n=>n>0))
   assert.ok(match.bots.some(p=>p.kills>0))
   for(const team of [0,1]){
@@ -204,7 +204,7 @@ console.log('Concurrent terrain changes, independent cooldowns and persistent so
     assert.equal(captures,match.scores[team])
   }
   const time=match.time
-  match.tick(dt,{0:{tap:true},8:{forward:1}})
+  match.tick(dt,{0:{tap:true},12:{forward:1}})
   assert.equal(match.time,time)
-  console.log('Full match with two scripted human slots and 14 bots',match.scores,Math.round(time)+'s')
+  console.log('Full match with two scripted human slots and 22 bots',match.scores,Math.round(time)+'s')
 }

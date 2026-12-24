@@ -41,17 +41,21 @@ export class Battle{
   const m=this.m,p=m.p
   const {type:event,recipientId,actorId}=message
   if(recipientId!==undefined&&recipientId!==p.id)return
-  if(event==='shot'){
+  if(event==='shot'||event==='ping'){
     const a=m.match.pawns[actorId]
     const dx=a.x-p.x,dz=a.z-p.z,d=Math.hypot(dx,dz)
-    sound.shot(a.team,message.weapon,d,(dx*Math.cos(p.yaw)+dz*Math.sin(p.yaw))/(d||1))
+    const pan=(dx*Math.cos(p.yaw)+dz*Math.sin(p.yaw))/(d||1)
+    if(event==='ping'){
+      if(a===p)this.scene.clipAt=m.match.time
+      return sound.ping(d,pan)
+    }
+    sound.shot(a.team,message.weapon,d,pan)
     this.hud.shot(m,a,message.impact)
   }else if(event==='earth'){sound.dig(message.build);this.hud.debris(m,message.cell,message.layer)}
   else if(event==='hit')sound.hit(message.lethal)
   else if(event==='wound')sound.hurt()
   else if(event==='step')sound.step(message.running)
   else if(event==='bipod')sound.action()
-  else if(event==='ping')sound.ping()
   else if(event==='flag')sound.signal(message.kind)
   else if(event==='reload'||event==='seat'||event==='attach')sound.action()
   else if(event==='round'||event==='pin'||event==='returnBolt'||event==='cover'||event==='feed')sound.metal(event)

@@ -4,7 +4,7 @@ import {bipod as bipodMesh} from '../dist/models.js'
 import {soldierModels,drawSoldier} from '../dist/soldiers.js'
 
 // Record the same geometry and transforms consumed by WebGL and WASM.
-const burst={},bipod=bipodMesh().finish()
+const burst={},bipod=bipodMesh().finish(),folded=bipodMesh(true).finish()
 const models=soldierModels({mesh(mesh){
  const data=mesh.finish()
  assert.ok(data.length&&data.length%21===0&&data.every(Number.isFinite))
@@ -18,7 +18,7 @@ function pose(model,changes){
    assert.ok(part&&[x,y,z,yaw,pitch].every(Number.isFinite))
    if(!draws.has(part))draws.set(part,[])
    draws.get(part).push({x,y,z,yaw,pitch})
- }},model,a,1.5,burst,bipod)
+ }},model,a,1.5,burst,bipod,folded)
  return draws
 }
 function lowest(mesh,{y,pitch}){
@@ -30,8 +30,10 @@ function lowest(mesh,{y,pitch}){
 for(const [i,model] of models.entries()){
  const team=Math.floor(i/roles.length),role=i%roles.length
  const mounted=!!weapons[team][role].bipod
+ assert.equal(pose(model,{team,role}).has(folded),mounted)
  for(const pistol of [false,true]){
-   const draws=pose(model,{id:i,pistol,flash:.07,pitch:.52,yaw:.7,y:-1,bipod:!pistol&&mounted?{height:0}:null})
+   const draws=pose(model,{team,role,id:i,pistol,flash:.07,pitch:.52,yaw:.7,y:-1,bipod:!pistol&&mounted?{height:0}:null})
+   assert.ok(!draws.has(folded))
    assert.equal(draws.has(model.sidearm),pistol)
    assert.equal(draws.has(model.arms),!pistol)
    assert.equal(draws.has(model.gun),!pistol)
@@ -48,7 +50,7 @@ for(const [i,model] of models.entries()){
    for(let j=2;j<mesh.length;j+=7)tip=Math.max(tip,-mesh[j])
    assert.ok(Math.abs(reach-tip)<.002)
  }
- const fallen=pose(model,{hp:0,dead:1,spawnIn:2,flash:.07})
+ const fallen=pose(model,{team,role,hp:0,dead:1,spawnIn:2,flash:.07})
  assert.ok(!fallen.has(burst)&&fallen.get(model.body)[0].y<.3)
 }
 for(const model of [models[0],models[roles.length]]){
