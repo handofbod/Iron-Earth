@@ -1,5 +1,7 @@
 # Iron Earth • Normandy 1944
 
+**[Play Iron Earth in your browser](https://handofbod.github.io/Iron-Earth/)**
+
 A browser FPS set in fictionalised Normandy battlefields. Choose a map, faction and role, then select **Deploy solo** for a 12 vs 12 match with eleven friendly bots and twelve opponents. The game runs in your browser. **Multiplayer is coming soon** and is disabled for this playtest.
 
 ## Static hosting
