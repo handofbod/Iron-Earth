@@ -46,7 +46,13 @@ Bots rotate patrol duty, reinforce threatened flags and assign escorts and recov
 | Hold Tab | Scoreboard and tactical map on wider screens |
 | Esc or P, M, V | Pause, mute, show renderer and frame rate |
 
-If pointer lock is unavailable, click in the game, use the mouse to look and use the arrow keys to keep turning at the edge of the screen. On touch screens drag the left stick to move, drag the view to aim and hold Frag to line up a throw.
+If pointer lock is unavailable, click in the game, use the mouse to look and use the arrow keys to keep turning at the edge of the screen.
+
+### Phone controls
+
+Use both thumbsticks together. The left **Move** stick walks forward or backward and strafes sideways. Push it fully forward to sprint. Hold the right **Look** stick away from centre to pan and tilt. Push farther to turn faster. You can also swipe the view or drag on **Fire** to adjust your aim while shooting. Hold **Frag** to line up a throw and release to throw it.
+
+Choose **Controls → Swap thumbsticks** before deploying, or open **Pause → Controls & settings** during a match. The action buttons switch sides with their stick. The browser remembers the layout and look sensitivity.
 
 The Allies carry the M1911A1 and two Mk II grenades. The Axis carry the Walther P38 and two M24 grenades. Both firearms keep their own ammunition when switching. Return to your camp for reserve ammunition when low. Your grenades can hurt you and enemies. Allies are protected from friendly fire.
 
@@ -88,7 +94,7 @@ Serving the static files in `dist/` over HTTP or HTTPS supports solo play withou
 - `scenery.js`, `mesh.js` and `models.js` build the world and weapon models. `arms.js` builds the first-person gloves, finger poses and sleeves. `scene.js` animates them and positions each sleeve from its wrist. `lighting.js` shades static meshes and generates the ground shadow map when terrain changes.
 - `soldiers.js` builds the soldiers seen on the battlefield. Bots and other players share uniform and limb meshes by faction, with equipment and primary weapons per role. The renderer solves knee and boot positions from the stride and stance. It uses the same shoulder pivot for the weapon, grip and muzzle flash. The multiplayer client interpolates stride with position between snapshots.
 - `graphics.js` handles WebGL 2 and dynamic light sources. `raster.js` also supports the WebAssembly fallback. Both use the same meshes, camera, scene lighting and shadow atlas.
-- `battle.js` handles input, audio events and the game loop. `hud.js` draws markers, maps, effects and scores.
+- `battle.js` handles input, audio events and the game loop. `thumbstick.js` tracks the two touch controls independently. `hud.js` draws markers, maps, effects and scores.
 - `gunfire.js` generates original samples for each primary and sidearm. `sound.js` handles stereo positioning, distance and the ambient mix of wind, distant bursts and artillery. The master volume and mute controls apply to all sounds.
 - `network.js` connects to the same origin at `/match`, keeps the local view up to date and sends controls. `protocol.js` defines the shared frame schema.
 - `server/multiplayer.mjs` manages WebSocket connections and the fixed clock. `server/room.mjs` owns room membership and input processing. `server/snapshot.mjs` selects the shared state and each recipient's private fields.

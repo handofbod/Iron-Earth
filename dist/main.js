@@ -13,7 +13,7 @@ const showMap=mapMenu(id=>{
   if(room)room.send({type:'map',mapId:id})
   else {selectedMap=id;roomUI()}
 })
-const settings={sensitivity:1,volume:.65,muted:false}
+const settings={sensitivity:1,volume:.65,muted:false,swapSticks:false}
 try{Object.assign(settings,JSON.parse(localStorage.getItem('iron-earth-audio-v1')||'{}'))}catch{}
 function store(){try{localStorage.setItem('iron-earth-audio-v1',JSON.stringify(settings))}catch{}}
 function sync(){
@@ -22,6 +22,9 @@ function sync(){
   $('sound').querySelector('use').setAttribute('href',settings.muted?'#muted':'#volume')
   $('sensitivity').value=Math.round(settings.sensitivity*100)
   $('sensOut').value=$('sensitivity').value+'%'
+  $('swapSticks').checked=settings.swapSticks
+  $('stickOrder').textContent=settings.swapSticks?'Look left · Move right':'Move left · Look right'
+  $('touch').classList.toggle('swapped',settings.swapSticks)
   $('level').value=settings.muted?0:Math.round(settings.volume*100)
   $('levelOut').value=$('level').value+'%'
   sound.volume(settings.muted?0:settings.volume)
@@ -30,6 +33,7 @@ function mute(){settings.muted=!settings.muted;if(!settings.muted&&!settings.vol
 $('level').oninput=()=>{settings.volume=Number($('level').value)/100;settings.muted=!settings.volume;sync();store()}
 $('level').onchange=()=>sound.click()
 $('sensitivity').oninput=()=>{settings.sensitivity=Number($('sensitivity').value)/100;sync();store()}
+$('swapSticks').onchange=()=>{settings.swapSticks=$('swapSticks').checked;sync();store()}
 $('sound').onclick=mute
 function toast(msg){clearTimeout(toastTimer);$('toast').textContent=msg;$('toast').hidden=false;toastTimer=setTimeout(()=>$('toast').hidden=true,4300)}
 function full(){

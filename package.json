@@ -8,7 +8,7 @@
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "dev:lan": "node scripts/dev.mjs --lan",
-    "test": "node src/test.mjs && node src/players.mjs && node src/rooms.mjs && node src/maps.mjs && node src/equipment.mjs && node src/reloads.mjs && node src/soldiers.mjs",
+    "test": "node src/test.mjs && node src/players.mjs && node src/rooms.mjs && node src/maps.mjs && node src/equipment.mjs && node src/reloads.mjs && node src/soldiers.mjs && node src/touch.mjs",
     "test:network": "node src/network.mjs",
     "benchmark": "node scripts/benchmark.mjs",
     "raster": "asc src/raster.ts --runtime stub -O3 --noAssert -o dist/raster.wasm"

@@ -16,6 +16,7 @@
  <symbol id="enter" viewBox="0 0 24 24"><path d="M14 3h7v18h-7M2 12h14m-6-6 6 6-6 6"/></symbol>
  <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="1"/><path d="M15 5V3H3v12h2"/></symbol>
  <symbol id="keyboard" viewBox="0 0 24 24"><rect x="1" y="5" width="22" height="14" rx="1.5"/><path d="M4 9h2m2 0h2m2 0h2m2 0h2m-14 3h2m2 0h2m2 0h2m2 0h3M7 15h10"/></symbol>
+ <symbol id="directions" viewBox="0 0 100 100"><path d="M44 14l6-5 6 5M86 44l5 6-5 6M44 86l6 5 6-5M14 44l-5 6 5 6"/></symbol>
  <symbol id="volume" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M2 9H6L12 4V20L6 15H2Z"/><path d="M15 8Q19 12 15 16M18 5Q25 12 18 19"/></symbol>
  <symbol id="muted" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M2 9H6L12 4V20L6 15H2Z"/><path d="M16 9L22 15M22 9L16 15"/></symbol>
  <symbol id="expand" viewBox="0 0 24 24"><path d="M3 10V4H9M15 4H21V10M21 14V20H15M9 20H3V14"/></symbol>
@@ -79,12 +80,18 @@
   <canvas id="world" tabindex="-1" aria-label="First-person battlefield"></canvas>
   <canvas id="hud" aria-hidden="true"></canvas>
   <div id="loading" class="overlay" hidden><div class="kicker"></div></div>
-  <div id="touch" hidden>
-    <div id="stick"><i></i></div>
-    <button data-act="sidearm">Pistol</button><button data-act="grenade">Frag</button>
-    <button data-act="bipod" hidden>Bipod</button>
-    <button data-act="jump">Jump</button><button data-act="swap">Tool</button><button data-act="reload">Reload</button>
-    <button data-act="aim">Aim</button><button data-act="fire">Fire</button><button data-act="pause" aria-label="Pause">Ⅱ</button>
+  <div id="touch" role="group" aria-label="Touch controls" hidden>
+    <div class="pad move">
+      <div class="stick" id="stick" role="group" aria-label="Move and strafe"><i>Move</i><svg aria-hidden="true"><use href="#directions"/></svg></div>
+      <div class="above"><button data-act="jump">Jump</button><button data-act="grenade">Frag</button></div>
+      <div class="inside"><button data-act="swap">Tool</button><button data-act="sidearm">Pistol</button></div>
+    </div>
+    <div class="pad look">
+      <div class="stick" id="lookStick" role="group" aria-label="Pan and tilt"><i>Look</i><svg aria-hidden="true"><use href="#directions"/></svg></div>
+      <div class="above"><button data-act="fire">Fire</button><button data-act="aim">Aim</button></div>
+      <div class="inside"><button data-act="reload">Reload</button><button data-act="bipod" hidden>Bipod</button></div>
+    </div>
+    <button data-act="pause" aria-label="Pause">Ⅱ</button>
   </div>
   <div id="scores" class="overlay" hidden><section class="dialog wide" id="board"></section></div>
   <div id="pause" class="overlay" hidden><section class="dialog small">
@@ -106,6 +113,11 @@
   <section class="dialog">
     <button class="close" title="Close" aria-label="Close"><svg><use href="#close"/></svg></button>
     <div class="kicker">Field manual</div><h3 id="guideTitle">Controls</h3>
+    <label class="stickSetting">
+      <span>Swap thumbsticks<small id="stickOrder"></small></span>
+      <input type="checkbox" role="switch" id="swapSticks" aria-label="Swap thumbsticks" aria-describedby="stickOrder">
+    </label>
+    <p id="mobileTip">Push <strong>Move</strong> to walk or strafe. Push fully forward to sprint. Hold <strong>Look</strong> to turn or tilt, or swipe the view for fine aim. Tap Tool for the shovel. Hold Frag to aim and release to throw.</p>
     <p><strong>Capture the flag</strong> · Take the red flag and bring it to your blue base while your own flag is home. Touch your dropped flag to return it. First to <strong>3 captures</strong> wins, or lead after 12 minutes. A tie goes to sudden death.</p>
     <div class="keys">
       <div><kbd>W A S D</kbd> Move</div><div><kbd>Mouse</kbd> Look</div>
@@ -122,7 +134,6 @@
     <p id="tip">Release G to throw. The fuse starts on release. Your grenades can hurt you. Blue marks friendlies. Dig trenches and use the soil for cover outside the camps and flag posts. Engineers dig faster. Return to camp for ammunition when low.</p>
     <p><strong>Bipod</strong> · With a BAR, M1919 or MG 42, stand still facing sandbags, a low wall or a trench lip and press B. You can turn 45° in total. Move or press B to fold.</p>
     <p><strong>Shovel</strong> · Dig the gold block or build in the green space against its face. You can cut openings under existing cover.</p>
-    <div id="mobileTip">Drag on the right to look. Use the left stick to move. Tap Tool for the shovel. Hold Frag to aim and release to throw.</div>
     <label>Look sensitivity <input id="sensitivity" type="range" min="20" max="220" value="100"><output id="sensOut">100%</output></label>
     <label>Sound volume <input id="level" type="range" min="0" max="100" value="65"><output id="levelOut">65%</output></label>
   </section>

@@ -35,6 +35,16 @@ export class HUD{
    this.ui=clamp(Math.min(innerWidth/1090,innerHeight/715),.68,1.5)
    this.w=innerWidth/this.ui;this.h=innerHeight/this.ui
    this.ctx.setTransform(ratio*this.ui,0,0,ratio*this.ui,0,0)
+   // Measure the safe area and the space between the controls only on resize.
+   const touch=document.getElementById('touch')
+   this.safeTop=this.safeBottom=this.padGap=0
+   if(!touch.hidden){
+     const area=touch.getBoundingClientRect()
+     this.safeTop=area.top/this.ui
+     this.safeBottom=(innerHeight-area.bottom)/this.ui
+     const [left,right]=Array.from(touch.querySelectorAll('.pad'),p=>p.getBoundingClientRect()).sort((a,b)=>a.left-b.left)
+     this.padGap=Math.min(innerWidth/2-left.right,right.left-innerWidth/2)/this.ui
+   }
  }
  shot(m,a,b){
    const shot={x:a.x+Math.sin(a.yaw),y:a.y+1.42,z:a.z-Math.cos(a.yaw),b,t:m.match.time,player:a===m.p}
@@ -217,7 +227,7 @@ export class HUD{
  }
  score(m,small,scope){
    const {match}=m
-   const X=this.w/2,y=small?9:22,hw=small?147:207,h=small?34:46,mid=small?31:41
+   const X=this.w/2,y=this.safeTop+(small?9:22),hw=small?147:207,h=small?34:46,mid=small?31:41
    this.rect(X-hw,y,hw*2,h,shade)
    this.rect(X-mid,y,mid*2,h,'#10171ddd')
    for(let i=0;i<2;i++){
@@ -242,7 +252,7 @@ export class HUD{
      this.text(msg,X,y+h+(small?18:20),small?14:17,hasNotice||match.flags[1-m.side].carrier===m.p?gold:white)
    }
  }
- objectives(m,small){
+ objectives(m,small,top=0){
    const {match}=m
    const c=this.ctx,p=m.p,w=this.w,h=this.h,centre=w/2
    const taken=match.flags[1-m.side].carrier===p
@@ -257,10 +267,10 @@ export class HUD{
      const edge=!q||q.x<36||q.x>w-36
      if(m.aim>.55&&(!f.carrier||edge))return
      const x=edge?dir===1?w-38:38:q.x
-     let v=edge?h*.39:clamp(q.y,small?99:143,h*.5-62)
+     let v=Math.max(top,edge?h*.39:clamp(q.y,small?99:143,h*.5-62))
      for(const other of marks)if(Math.abs(other.x-x)<61&&Math.abs(other.y-v)<55)v-=60
-     if(v<(small?92:125))v=marks.length?marks[0].y+60:105
-     if(m.aim>.55&&Math.abs(centre-x)<62)v=Math.min(v,h*.5-99)
+     if(v<Math.max(top,small?92:125))v=marks.length?marks[0].y+60:105
+     if(m.aim>.55&&Math.abs(centre-x)<62)v=Math.max(top,Math.min(v,h*.5-99))
      marks.push({x,y:v})
      const colour=friend?sky:red
      c.save();c.globalAlpha=m.aim>.5?.63:.94
@@ -312,7 +322,9 @@ export class HUD{
  }
  render(m,touch,locked,inviteCode){
    const {match}=m
-   const c=this.ctx,p=m.p,w=this.w,h=this.h,X=w*.5,Y=h*.5,small=h<560||w<800
+   const c=this.ctx,p=m.p,w=this.w,h=this.h,X=w*.5,Y=h*.5
+   const small=h<560||w<800||touch&&(innerHeight<560||innerWidth<900)
+   const bar=small?130:185,narrow=touch&&this.padGap<bar+26
    c.clearRect(0,0,w,h)
    if(this.r.r.hardware){
    const vignette=c.createRadialGradient(X,Y,h*.18,X,Y,Math.hypot(X,Y))
@@ -339,7 +351,7 @@ export class HUD{
    }
    if(!scope&&p.hp>0){
      if(m.tool&&!m.priming)this.highlight(m)
-     this.objectives(m,small)
+     this.objectives(m,small,this.safeTop+(narrow?(inviteCode?265:222):0))
      this.trajectory(m)
    }
    if(scope){
@@ -386,11 +398,11 @@ export class HUD{
        this.text('RELEASE TO THROW',X,cue,17,gold)
      }
      else if(m.bolt&&m.cycle>.07&&!m.tool)this.text('CYCLING BOLT',X,Y+42,15)
-     else if(!m.ammo&&!m.tool&&!m.throwTime)this.text(m.reserve?'R    RELOAD':'RETURN TO SPAWN FOR AMMO',X,Y+45,18,gold)
+     else if(!m.ammo&&!m.tool&&!m.throwTime)this.text(m.reserve?(touch?'RELOAD':'R    RELOAD'):'RETURN TO SPAWN FOR AMMO',X,Y+45,18,gold)
    }
    if(!small&&!scope)this.radar(m)
    if(inviteCode){
-     const x=small?13:14,y=small?82:178
+     const x=small?13:14,y=this.safeTop+(narrow?208:small?82:178)
      this.rect(x,y,160,32,'#0b1015d9')
      this.rect(x,y,2,32,gold)
      this.text('ROOM CODE',x+11,y+16,15,white,'left')
@@ -406,9 +418,11 @@ export class HUD{
      this.text(e.weapon,w-131,y,12,'#eee7d7','center','DM')
      this.text(e.victim===p?'You':e.victim.name,w-36,y,16,e.victim===p?gold:e.victim.team===m.side?sky:red,'right')
    }
-   const inset=small?13:31,base=h-inset
    if(p.hp>0){
-    const bar=small?130:185
+    // Leave both lower corners free for thumbs. Stack the readouts below
+    // the score when the middle of the screen is too narrow for them.
+    const inset=touch?X-bar-24:small?13:31
+    const base=narrow?this.safeTop+198:h-this.safeBottom-(touch?22:inset)
     this.rect(inset,base-59,bar+20,60,'#0b1115a6')
     this.rect(inset+12,base-38,18,6,white);this.rect(inset+18,base-44,6,18,white)
     this.text(Math.ceil(p.hp),inset+39,base-36,25,white,'left')
@@ -429,7 +443,7 @@ export class HUD{
     const frag=shortName(m.side,FRAG).toUpperCase()
     this.rect(right-bar-20,base-85,bar+20,24,'#0b1115a6')
     this.text((touch?'':'G   ')+frag+'  × '+m.grenades,right-11,base-73,14,m.grenades?gold:'#c2bcae','right')
-    if(!small)this.text(m.tool?'2   SHOVEL':m.pistol?'1   PRIMARY':'3   SIDEARM',right-bar-9,base-73,14,white,'left')
+    if(!touch&&!small)this.text(m.tool?'2   SHOVEL':m.pistol?'1   PRIMARY':'3   SIDEARM',right-bar-9,base-73,14,white,'left')
     if(!m.tool){
       this.text(String(m.ammo).padStart(2,'0'),right-67,base-38,32,m.ammo<3?gold:white,'right')
       this.text('/ '+m.reserve,right-12,base-36,14,'#c6c3bc','right','DM')

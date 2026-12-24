@@ -4,6 +4,7 @@ import {Scene} from './scene.js'
 import {sound} from './sound.js'
 import {HUD,board} from './hud.js'
 import {roles,sides} from './arsenal.js'
+import {Thumbstick} from './thumbstick.js'
 const $=id=>document.getElementById(id)
 const canvas=$('world'),game=$('game')
 const coarse=()=>matchMedia('(pointer:coarse)').matches
@@ -72,8 +73,8 @@ export class Battle{
  clear(){
    if(this.network)this.network.idle()
    else if(this.m)this.m.priming=false
-   this.keys={};this.tap=false;this.altTap=false;this.fire=false;this.right=false;this.jump=false;this.aimId=this.stickId=null;this.padX=this.padY=0
-   $('stick').firstElementChild.style.transform=''
+   this.keys={};this.tap=false;this.altTap=false;this.fire=false;this.right=false;this.jump=false;this.aimId=null
+   this.moveStick.reset();this.lookStick.reset()
    $('scores').hidden=true
  }
  capture(){
@@ -113,15 +114,18 @@ export class Battle{
  loop(t){
    if(this.status!=='play')return
    const elapsed=Math.max(0,t-this.last),dt=Math.min(.18,elapsed/1000);this.last=t
-   const m=this.m,k=this.keys,r=this.renderer
+   const m=this.m,k=this.keys,r=this.renderer,move=this.moveStick,look=this.lookStick
    const input={
-     forward:clamp((k.KeyW?1:0)-(k.KeyS?1:0)-this.padY,-1,1),
-     rightward:clamp((k.KeyD?1:0)-(k.KeyA?1:0)+this.padX,-1,1),
-     sprint:!!(k.ShiftLeft||k.ShiftRight||this.padY<-.93),
+     forward:clamp((k.KeyW?1:0)-(k.KeyS?1:0)-move.y,-1,1),
+     rightward:clamp((k.KeyD?1:0)-(k.KeyA?1:0)+move.x,-1,1),
+     sprint:!!(k.ShiftLeft||k.ShiftRight||move.y<-.93),
      jump:!!(k.Space||this.jump),crouch:!!(k.KeyC||k.ControlLeft),
      right:this.right,fire:this.fire,tap:this.tap,altTap:this.altTap
    }
-   this.controls.turn(((k.ArrowRight?1:0)-(k.ArrowLeft?1:0))*dt*1.78,((k.ArrowDown?1:0)-(k.ArrowUp?1:0))*dt*1.39)
+   // A held look stick controls angular speed. Ease in for small corrections.
+   const turn=dt*this.settings.sensitivity*(.85+1.9*Math.hypot(look.x,look.y))
+   this.controls.turn(((k.ArrowRight?1:0)-(k.ArrowLeft?1:0))*dt*1.78+look.x*turn,
+     ((k.ArrowDown?1:0)-(k.ArrowUp?1:0))*dt*1.39+look.y*turn)
    if(this.network)this.network.frame(input)
    else{
      const n=Math.max(1,Math.ceil(dt*60)),inputs={[m.p.id]:input}
@@ -131,15 +135,14 @@ export class Battle{
    }
    if(this.touch){
      const mount=$('touch').querySelector('[data-act=bipod]')
+     const aim=$('touch').querySelector('[data-act=aim]')
+     if(aim.getAttribute('aria-pressed')!==String(this.right))aim.setAttribute('aria-pressed',this.right)
      mount.hidden=!m.gun.bipod||m.tool
      const action=m.p.bipod?'Fold':'Bipod'
      if(mount.textContent!==action)mount.textContent=action
      const sidearm=$('touch').querySelector('[data-act=sidearm]'),name=m.pistol&&!m.tool?'Primary':'Pistol'
      if(sidearm.textContent!==name)sidearm.textContent=name
-   }
-   if(this.touch&&!m.tool){
-     const aim=$('touch').querySelector('[data-act=aim]')
-     if(aim.textContent!=='Aim'){
+     if(!m.tool&&aim.textContent!=='Aim'){
        aim.textContent='Aim'
        $('touch').querySelector('[data-act=fire]').textContent='Fire'
      }
@@ -159,7 +162,10 @@ export class Battle{
    this.hud.tactical(this.m)
  }
  bind(){
+   this.moveStick=new Thumbstick($('stick'))
+   this.lookStick=new Thumbstick($('lookStick'))
    window.addEventListener('resize',()=>{
+     this.moveStick.reset();this.lookStick.reset()
      if(this.status==='off'||!this.renderer)return
      this.renderer.resize();this.hud.resize()
      if(this.status==='pause'){this.scene.render(this.m);this.hud.render(this.m,this.touch,false)}
@@ -211,29 +217,28 @@ export class Battle{
      if(e.button===2)this.altTap=this.right=true
    })
    document.addEventListener('mouseup',e=>{if(e.button===0)this.fire=false;if(e.button===2)this.right=false})
+   const startSwipe=e=>{
+     if(this.aimId!==null)return
+     this.aimId=e.pointerId;this.tx=e.clientX;this.ty=e.clientY
+   }
    canvas.addEventListener('pointerdown',e=>{
      if(e.pointerType!=='touch'||this.status!=='play')return
-     this.touch=true;$('touch').hidden=false;this.aimId=e.pointerId;this.tx=e.clientX;this.ty=e.clientY
+     if(!this.touch){this.touch=true;$('touch').hidden=false;this.hud.resize()}
+     startSwipe(e)
      canvas.setPointerCapture(e.pointerId)
    })
-   const stick=$('stick')
-   stick.onpointerdown=e=>{
-     this.stickId=e.pointerId;stick.setPointerCapture(e.pointerId)
-     this.stickBox=stick.getBoundingClientRect();this.dragStick(e)
-   }
    window.addEventListener('pointermove',e=>{
      if(!this.touch||this.status!=='play')return
      if(this.aimId===e.pointerId){
        this.controls.turn((e.clientX-this.tx)*.005*this.settings.sensitivity,(e.clientY-this.ty)*.005*this.settings.sensitivity)
        this.tx=e.clientX;this.ty=e.clientY
      }
-     if(this.stickId===e.pointerId)this.dragStick(e)
    })
    const release=e=>{
      if(this.aimId===e.pointerId)this.aimId=null
-     if(this.stickId===e.pointerId){this.padX=this.padY=0;this.stickId=null;stick.firstElementChild.style.transform=''}
    }
    window.addEventListener('pointerup',release);window.addEventListener('pointercancel',release)
+   window.addEventListener('lostpointercapture',release)
    $('touch').querySelectorAll('button').forEach(b=>{
      const cmd=b.dataset.act
      b.onpointerdown=e=>{
@@ -245,7 +250,7 @@ export class Battle{
        if(cmd==='grenade')this.controls.prime()
        if(cmd==='swap')this.controls.switchTool(!this.m.tool)
        if(cmd==='reload')this.controls.reloadGun()
-       if(cmd==='fire')this.tap=this.fire=true
+       if(cmd==='fire'){this.tap=this.fire=true;startSwipe(e)}
        if(cmd==='jump')this.jump=true
        if(cmd==='aim'){if(this.m.tool)this.altTap=this.right=true;else this.right=!this.right}
      }
@@ -256,12 +261,5 @@ export class Battle{
        if(cmd==='jump')this.jump=false
      }
    })
- }
- dragStick(e){
-  const b=this.stickBox,t=b.width*.35
-  let x=(e.clientX-b.left-b.width/2)/t,y=(e.clientY-b.top-b.height/2)/t
-  const l=Math.max(1,Math.hypot(x,y));x/=l;y/=l
-  this.padX=x;this.padY=y
-  $('stick').firstElementChild.style.transform='translate('+x*t+'px,'+y*t+'px)'
  }
 }
