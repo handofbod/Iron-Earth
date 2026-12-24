@@ -6,6 +6,8 @@ import {defaultMap} from './maps.js'
 import {mapMenu} from './map-menu.js'
 const $=id=>document.getElementById(id)
 const menu=$('menu'),game=$('game'),book=$('book')
+// The static playtest has no /match service. Keep room invites off as well.
+const multiplayerEnabled=false
 let side=0, role=0, match=null, room=null, previous, loading=false, toastTimer
 let selectedMap=defaultMap
 const showMap=mapMenu(id=>{
@@ -87,9 +89,10 @@ document.addEventListener('keydown',e=>{
 function roomUI(){
  const connecting=room&&!room.code
  showMap(room?.mapId??selectedMap,!loading&&(!room||room.canChooseMap))
- $('multiplayer').hidden=!!room?.code
+ $('multiplayerSoon').hidden=multiplayerEnabled
+ $('multiplayer').hidden=!multiplayerEnabled||!!room?.code
  $('lobby').hidden=$('pauseRoom').hidden=!room?.code
- $('host').disabled=$('join').disabled=!!connecting||loading
+ $('host').disabled=$('join').disabled=!multiplayerEnabled||!!connecting||loading
  $('deploy').disabled=!!connecting||loading
  $('deploy').firstElementChild.textContent=loading?'Deploying':connecting?'Connecting':room?'Deploy':'Deploy solo'
 }
@@ -99,7 +102,7 @@ function exitRoom(){
  roomUI()
 }
 function connect(code){
- if(room||loading)return
+ if(!multiplayerEnabled||room||loading)return
  let partner
  function lobby({code,other},first){
    if(room.canChooseMap)selectedMap=room.mapId
@@ -163,7 +166,6 @@ function acceptInvite(){
  history.replaceState(null,'',location.pathname+location.search)
  connect(code.toUpperCase())
 }
-window.addEventListener('hashchange',acceptInvite)
 window.addEventListener('pagehide',()=>{if(room)leave()})
 function leave(){
  match?.stop()
@@ -194,4 +196,8 @@ async function deploy(){
 $('deploy').onclick=$('restart').onclick=deploy
 $('return').onclick=$('leave').onclick=leave
 $('resume').onclick=()=>match.resume()
-art();update();sync();roomUI();acceptInvite()
+art();update();sync();roomUI()
+if(multiplayerEnabled){
+ window.addEventListener('hashchange',acceptInvite)
+ acceptInvite()
+}

@@ -66,9 +66,10 @@
       <div id="partner" role="status"></div>
     </div>
     <button class="primary" id="deploy"><span>Deploy solo</span></button>
-    <div id="multiplayer">
-      <button id="host" class="roomButton"><svg><use href="#squad"/></svg>Host multiplayer</button>
-      <button id="join" class="roomButton"><svg><use href="#enter"/></svg>Join game</button>
+    <button id="multiplayerSoon" class="roomButton" disabled>Multiplayer <span>Coming soon</span></button>
+    <div id="multiplayer" hidden>
+      <button id="host" class="roomButton" disabled><svg><use href="#squad"/></svg>Host multiplayer</button>
+      <button id="join" class="roomButton" disabled><svg><use href="#enter"/></svg>Join game</button>
     </div>
   </div>
   <button id="mapButton" aria-haspopup="dialog">

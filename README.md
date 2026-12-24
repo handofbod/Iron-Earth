@@ -1,6 +1,12 @@
 # Iron Earth • Normandy 1944
 
-A browser FPS set in fictionalised Normandy battlefields. **Deploy solo** starts an offline 8 vs 8 game with one player, seven friendly bots and eight opposing bots. **Host multiplayer** creates a private room for two browsers on the same development server.
+A browser FPS set in fictionalised Normandy battlefields. Choose a map, faction and role, then select **Deploy solo** for an 8 vs 8 match with seven friendly bots and eight opponents. The game runs in your browser. **Multiplayer is coming soon** and is disabled for this playtest.
+
+## Static hosting
+
+Publish the contents of `dist/` as the site root on an HTTP or HTTPS static host. All game files, assets and the software renderer are checked in. No build command, Node.js process or multiplayer service is required.
+
+For GitHub Pages, select **Deploy from a branch** and choose **main** and **/ (root)**. The repository's `index.html` sends visitors to `./dist/` relative to the project address. Share the published site URL with testers.
 
 ## Choosing a battlefield
 
@@ -12,16 +18,7 @@ Use **Select map** on the deployment screen to preview and choose a map. Each pr
 | Les Vergers | Windmills, orchards, hedgerows and drainage ditches between farmsteads |
 | La Redoute | Staggered firing trenches, shell craters and solid concrete bunkers |
 
-In a private room, the host can change maps until either player deploys. Guests automatically use the room's map. A late join includes all terrain edits. **Play again** keeps the map and resets the terrain.
-
-## Private matches
-
-1. Choose **Host multiplayer**. Copy the invite link or share the six-character room code. The code stays on the battlefield HUD while the second seat is open. You can also find it in the Esc menu. On a local-only server, **Open a second tab** lets you try both seats on one computer.
-2. The second player opens the invite or chooses **Join game** and enters the code on the same server. The guest starts with the opposite faction selected. Both players can choose either faction and any role.
-3. Choose **Deploy** independently. The first deployment starts the match with 15 bots. A second deployment replaces a bot at camp without restarting the match. A star identifies the other player on the scoreboard.
-4. Esc opens the menu and stops your inputs. The match continues. You can copy the invite here too. If someone leaves, a bot takes over their soldier and the other player can keep playing. The last departure closes the room.
-
-**Play again** after the final score starts or joins a fresh round in the same room. **Leave match** and **Change loadout** return to the main menu and release the seat. A disconnected player can use the invite again while the room still exists. Rejoining assigns a new deployment, with no reserved seat or account.
+**Play again** keeps the map and resets the terrain.
 
 ## Capture the flag
 
@@ -112,11 +109,24 @@ npm run dev
 
 Open http://127.0.0.1:5173 in your browser. This default binds only to the current machine. Stop the server with Ctrl+C. Restart an older server and refresh both browsers after updating the multiplayer protocol.
 
-For a trusted local network, use `npm run dev:lan` instead. This explicitly listens on all IPv4 interfaces. Open the LAN address printed in the terminal on both devices. If multiple interfaces are active, open the address for the shared network before copying the invite. The other computer does not need Node.js. Keep the server running for the duration of the match.
+For a trusted local network, use `npm run dev:lan` instead. This explicitly listens on all IPv4 interfaces. Open the LAN address printed in the terminal on each device.
+
+### Private multiplayer prototype
+
+For local development with the Node.js server, set `multiplayerEnabled` in `dist/main.js` to `true` and refresh both browsers. Keep it `false` for static hosting. This switch controls the menu and invitation links.
+
+1. Choose **Host multiplayer**. Copy the invite link or share the six-character room code. The code stays on the battlefield HUD while the second seat is open. You can also find it in the Esc menu. On a local-only server, **Open a second tab** lets you try both seats on one computer.
+2. The second player opens the invite or chooses **Join game** and enters the code on the same server. The guest starts with the opposite faction selected. Both players can choose either faction and any role.
+3. The host can change maps until either player deploys. Guests automatically use the room's map. Choose **Deploy** independently. The first deployment starts the match with 15 bots. A second deployment replaces a bot at camp without restarting the match. A late join includes all terrain edits. A star identifies the other player on the scoreboard.
+4. Esc opens the menu and stops your inputs. The match continues. You can copy the invite here too. If someone leaves, a bot takes over their soldier and the other player can keep playing. The last departure closes the room.
+
+**Play again** after the final score starts or joins a fresh round in the same room. **Leave match** and **Change loadout** return to the main menu and release the seat. A disconnected player can use the invite again while the room still exists. Rejoining assigns a new deployment, with no reserved seat or account.
 
 This is a development service for private tests. Room codes grant access to whoever has them. There is no public hosting, encrypted transport on the local HTTP server, persistent state or lag compensation. Do not port-forward the development server.
 
-Run the regression suite from the same folder:
+### Regression tests
+
+Run the following from the repository root.
 
 ```sh
 npm test
