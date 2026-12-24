@@ -101,8 +101,21 @@ function firingHand(){
  return trigger
 }
 
-export function hands(side,pistol=false){
+export function hands(side,pistol=false,pistolGrip=false){
  const trigger=firingHand()
+ const parts={hand:palm(),trigger,cradle:fingers('cradle'),grasp:fingers('grasp'),pinch:fingers('pinch'),sleeve:sleeve(side)}
+ if(pistolGrip){
+   const wrap=new Mesh()
+   // The separate grip is narrower than a rifle stock. Curl three fingers
+   // around its front edge and extend the index finger inside the guard.
+   for(let i=0;i<3;i++){
+     const y=-.022-i*.021,z=-.061+i*.004,r=.011-i*.0005
+     finger(wrap,[[.03,y*.6,-.017,.015],[.009,y,z,r],[-.038,y,z-.003,r],
+       [-.066,y,z+.004,r],[-.074,y,z+.029,r]],tint(panel,.98-i*.1))
+   }
+   finger(wrap,[[.014,.002,-.079,.012],[0,.011,-.087,.011],[-.034,.011,-.083,.01]],panel)
+   parts.wrap=wrap
+ }
  if(pistol){
    // Wrap the web of the firing hand around the backstrap. The thumb
    // sits above the support hand and below the moving slide.
@@ -116,7 +129,7 @@ export function hands(side,pistol=false){
        [-.078,y,z+.002,r],[-.087,y,z+.033,r]],tint(panel,1-i*.13))
    }
  }
- return {hand:palm(),trigger,cradle:fingers('cradle'),grasp:fingers('grasp'),pinch:fingers('pinch'),sleeve:sleeve(side)}
+ return parts
 }
 
 // A fixed right-hand pose for the shovel and grenade.

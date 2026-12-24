@@ -126,6 +126,13 @@ export const sound={
    const seq=kind==='score'?[392,523,659,784]:kind==='take'||kind==='extra'?[523,659]:[494,392]
    seq.forEach((f,i)=>{play(f,f,.54,.103,.12*i);play(f*2,f*2,.39,.047,.12*i)})
  },
- ping(){play(1990,2120,.79,.24);play(3140,2980,.47,.14)},
+ ping(distance=0,pan=0){
+   if(distance>32)return
+   // Let the clip clear the action after the loud attack of the last shot.
+   const delay=.105+distance/340
+   const level=distance?.54/(1+distance*.17):1.45
+   play(1990,2120,.79,.24*level,delay,false,pan)
+   play(3140,2980,.47,.14*level,delay,false,pan)
+ },
  end(won){[196,246,294,392].forEach((f,i)=>play(won?f:f*.65,won?f:f*.6,1.1,.16,i*.14))}
 }

@@ -126,8 +126,8 @@ export class Raster{
   }
   illuminate(x,z,flash=0){
     const shade=this.shade[(Math.floor(z*8)<<10)+Math.floor(x*8)]||90
-    const lit=(shade-68)/76
-    this.r.lighting(.68+.5*lit+flash,.74+.35*lit+flash*.57,.87+.11*lit+flash*.23)
+    const lit=Math.max(0,(shade-65)/80)
+    this.r.lighting(.65+.55*lit+flash,.73+.36*lit+flash*.57,.85+.1*lit+flash*.23)
   }
   firstPerson(){this.r.view(0,0,0,0,0,this.h*.84,1)}
   project(x,y,z){
@@ -158,6 +158,9 @@ export class Raster{
         ctx.restore()
       }
     }
+    const air=ctx.createLinearGradient(0,top+ih*.44,0,top+ih*.94)
+    air.addColorStop(0,'#15233129');air.addColorStop(.65,'#675c4612');air.addColorStop(1,'#c2ba9e6e')
+    ctx.fillStyle=air;ctx.fillRect(0,0,w,h)
     ctx.fillStyle='#bbb6a1';ctx.fillRect(0,top+ih,w,h*3)
     for(const [x,z,sz] of [[34,-15,76],[62,168,71],[124,54,48],[-27,92,44],[85,2,39]]){
       const k=this.project(x,0,z)

@@ -14,6 +14,7 @@ export class Scene{
    r.reset()
    this.person=soldierModels(r)
    this.bipod=r.mesh(bipod())
+   this.foldedBipod=r.mesh(bipod(true))
    const burst=new Mesh()
    burst.oval(0,0,0,.093,.097,.112,0xffc451,6,3)
    burst.oval(0,0,-.087,.06,.059,.136,0xfff6b8,5,3)
@@ -38,6 +39,7 @@ export class Scene{
  }
  load(m){
    const r=this.r
+   this.clipAt=-Infinity
    r.ptr=this.base
    if(this.mapId!==m.match.map.id||!this.objects){
      const src=lightScene(scenery(m.match.map).finish(),m.match.map)
@@ -127,8 +129,8 @@ export class Scene{
      if(!k||k.x< -k.s*1.2||k.x>r.w+k.s*1.2)continue
      const model=this.person[a.team*roles.length+a.role]
      r.illuminate(a.x,a.z,a.flash>0?.6:0)
-     r.draw(this.blob,a.x,a.y+.003,a.z,a.yaw)
-     drawSoldier(r,model,a,match.time,this.burst,this.bipod)
+     if(!r.r.hardware||dead)r.draw(this.blob,a.x,a.y+.003,a.z,a.yaw)
+     drawSoldier(r,model,a,match.time,this.burst,this.bipod,this.foldedBipod)
    }
    r.r.lighting(1,1,1)
    if(p.hp>0&&!(m.scoped&&m.aim>.79)){
@@ -159,7 +161,8 @@ export class Scene{
    const angle=(side?-.18:-.165)*(1-aim)-reload*(p.bipod?.15:top?.45:belt?.38:.65)-lift*.135
    const pitch=(side?.03:.065)*(1-aim)+m.kick*(side?.13:.054)+reload*(top||belt?-.12:.18)-lift*.083
    const x=(side?.179:.221)*(1-aim)+sway+(p.bipod?0:.068)*reload-.048*lift
-   const y=(side?-.191+aim*.096:-.209+aim*.121)+bob+.002*Math.sin(m.match.time*2.3)*(1-aim)-dip-(m.running?.051:0)+m.kick*.014+reload*(top?.048:belt?.099:.16)+lift*.058
+   const sight=side?.095:belt?.128:.088
+   const y=(side?-.191:-.209)*(1-aim)-sight*aim+bob+.002*Math.sin(m.match.time*2.3)*(1-aim)-dip-(m.running?.051:0)+m.kick*.014+reload*(top?.048:belt?.099:.16)+lift*.058
    const z=(side?-.422-aim*.047:-.284-.069*aim)+m.kick*.038-reload*(side?.126:.235)-lift*.075
    const sn=Math.sin(angle),cs=Math.cos(angle),sp=Math.sin(pitch),cp=Math.cos(pitch)
    function part(mesh,dx=0,dy=0,dz=0,roll=0,twist=0){
@@ -198,7 +201,7 @@ export class Scene{
      wrist(false,dx,dy,dz,turn,twist)
    }
    part(gun.mesh)
-   if(p.bipod)part(this.bipod)
+   if(m.gun.bipod)part(p.bipod?this.bipod:this.foldedBipod)
    const open=m.bolt?hold(t,.21,.45,.57,.82):Math.sin(Math.PI*t)
    const close=m.reload?boltReturn(m):0
    let pull=open,up=lift,reach=m.bolt?hold(t,.045,.22,.79,.96):0
@@ -217,24 +220,36 @@ export class Scene{
    }
    part(gun.bolt,0,0,pull*(m.bolt?.118:side?.051:.082))
    if(m.bolt)part(gun.handle,0,up*.037,pull*.118)
-   const home=side?.039:belt&&!m.side?.066:.053
+   const chargeLeft=mode==='mag'&&(p.role===2||m.side&&[1,4].includes(p.role))
+   if(chargeLeft)reach=0
+   const grip=!!gun.wrap
+   const home=side?.039:grip?.036:.053
    const rx=home+reach*((m.bolt?.108:belt?.116:.086)-home)+.046*Math.sin(Math.PI*reach)
-   const ry=-.082+reach*(m.bolt?.081+up*.037:.104)
-   const rz=-.017+reach*(m.bolt?pull*.118-.012:pull*.082-.105)
+   const ry=-.082+reach*(m.bolt?.081+up*.037:.104)-(grip?.011:0)*(1-reach)
+   const rz=-.017+reach*(m.bolt?pull*.118-.012:pull*.082-.105)-(grip?.029:0)*(1-reach)
    part(gun.trigger,rx,ry,rz)
+   if(grip&&reach<.16)part(gun.wrap,rx,ry,rz)
    wrist(true,rx,ry,rz,0)
    if(t>.05&&(!m.bolt||t>.31)){
      const e=m.bolt?(t-.31)/.69:t
      part(this.brass,.04+.34*e,.06+.29*e-.25*e*e,-.118+.08*e,e*9)
    }
+   const flight=m.match.time-this.clipAt-.063
+   if(mode==='clip'&&flight>=0&&flight<.35){
+     // Keep the clip's centre on the arc as it rotates out of the breech.
+     const spin=flight*17
+     const height=3.45*flight-4.9*flight*flight
+     part(gun.strip,-flight*.89,height+.055-.054*Math.cos(spin)-.105*Math.sin(spin),
+       -.105+.105*Math.cos(spin)-.054*Math.sin(spin),spin)
+   }
    if(belt)beltReload(part,left,gun,m,u)
    else if(single)roundReload(part,left,gun,m,elapsed)
    else if(top)clipReload(part,left,gun,m,u)
-   else magReload(part,left,gun,m,u)
+   else magReload(part,left,gun,m,u,chargeLeft&&close,pull)
    if(p.flash>0&&aim<.66)part(this.burst,0,side?.042:.014,-gun.size-.034)
  }
 }
-function magReload(part,left,gun,m,u){
+function magReload(part,left,gun,m,u,charge,pull){
  const seat=feed[m.action].seat
  const out=hold(u,.18,.32,.54,seat),away=hold(u,.29,.415,.44,.575)
  const reach=hold(u,.02,.18,seat,.94)
@@ -243,7 +258,10 @@ function magReload(part,left,gun,m,u){
  part(gun.mag,dx,dy,dz)
  if(out&&(!m.empty||u>.415))part(gun.cartridge,dx,dy,dz)
  const grip=m.pistol?-.032:-.034
- left(reach,dx+grip,dy-(m.pistol?.177:m.p.role===1?.142:.119),dz+(m.pistol?.039:-.176),gun.grasp,-.18)
+ const slide=charge?hold(u,seat,charge-.09,charge,.98):0
+ const handY=dy-(m.pistol?.177:m.p.role===1?.142:.119)
+ left(Math.max(reach,slide),dx+grip-.058*slide,handY+(.024-handY)*slide,
+   dz+(m.pistol?.039:-.176)+pull*.082*slide,gun.grasp,-.18)
 }
 
 function clipReload(part,left,gun,m,u){

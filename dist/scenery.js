@@ -5,13 +5,13 @@ const choose=(r,arr)=>arr[Math.floor(r()*arr.length)]
 const WALL=[0xc8b598,0xcdc1a8,0xb8aa95,0x998c79]
 const TRIM=[0x536c69,0x775545,0x4c5c57,0x6b6350]
 const SLATE=[0x5d6466,0x865440,0x626266,0x57534a]
-const palette=[0x718044,0x5c6d39,0x75854a,0x617042,0x859356]
+const palette=[0x68794a,0x53653f,0x748254,0x596946,0x7f8a5b]
 export function terrain(m,x0=0,z0=0,x1=W,z1=D){
  const geo=new Mesh(),r=rng(843)
- const grass=m.id==='redoubt'?0x97825d:m.id==='orchard'?0x82954a:0x92944e
+ const grass=m.id==='redoubt'?0x907e61:m.id==='orchard'?0x788752:0x888958
  for(let z=z0;z<z1;z++)for(let x=x0;x<x1;x++){
    const i=cell(x,z),a=m.altered[i],road=m.road[i],y=m.soil[i],v=r()
-   let c=road===2?0xb6a182:road?0x9f945e:grass,tex=road===2?3:road?2:1
+   let c=road===2?0xab987e:road?0x978965:grass,tex=road===2?3:road?2:1
    if(a||y!==0){tex=y>0?5:4;c=y>0?0x886644:y<0?0x785639:0x92714b}
    const biome=1+.066*Math.sin(x*.43+z*.2)+.042*Math.sin(.81*z-x*.2)
    const colour=tint(c,(.955+v*.09)*(road?1:biome))
@@ -54,10 +54,12 @@ export function verge(m,x0=0,z0=0,x1=W,z1=D){
      if(a<.78)continue
    }
    const size=(.07+q*.27)*(m.road[j]?.41:m.id==='redoubt'?.45:1)
-   const col=tint(t<.45?0xa4a14e:0x868b43,.78+v*.47)
+   const col=tint(t<.45?0xa19a5e:0x82874e,.78+v*.47)
    for(let b=0;b<3;b++){
      const dx=Math.sin(a*6+b)*.056,dz=Math.cos(a*6+b)*.065
-     mesh.triangle([x+dx,.003,z+dz],[x-dx,.002,z-dz],[x+.07-dz*1.9,size*(1-b*.16),z+dx*2],tint(col,.85+b*.114))
+     const tipX=x+.07-dz*1.9,tipZ=z+dx*2
+     mesh.triangle([x+dx,.003,z+dz],[x-dx,.002,z-dz],[tipX,size*(1-b*.16),tipZ],
+       tint(col,.85+b*.114),1,(x+dx)*32,(z+dz)*32,(x-dx)*32,(z-dz)*32,tipX*32,tipZ*32)
    }
    if(!m.road[j]&&t<.059){
      mesh.quad([x-.04,size,z],[x+.04,size+.03,z-.01],[x+.05,size+.08,z-.025],[x-.022,size+.06,z],v>.36?0xbd4329:0xf4e1a3)

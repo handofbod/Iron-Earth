@@ -1,5 +1,5 @@
 import {Mesh,tau,tint} from './mesh.js'
-import {GUNNER,roles} from './arsenal.js'
+import {GUNNER,roles,lengths,weapons} from './arsenal.js'
 import {clamp} from './field.js'
 
 // World models use the same metre scale and -Z forward direction as the map.
@@ -225,26 +225,33 @@ function arms(side,pistol,heavy){
  return g
 }
 
-const lengths=[[1.148,.899,1.157,1.174,.968,1.181],[1.138,.893,.993,1.138,1.096,1.24]]
 function longGun(side,role){
- const g=new Mesh(),wood=side?0x7d4830:0x875337
+ const g=new Mesh(),wood=side?0x814e32:role===4?0x885738:0x69422c
  const end=lengths[side][role],smg=role===1,support=role===2,scope=role===3,gunner=role===GUNNER
+ const garand=role===0&&!side,bar=support&&!side
  const rifle=!smg&&!support&&!gunner
  const metal=side?0x30383e:0x414844
  // Distances along the stock and barrel measured forwards from the shoulder.
  const block=(z,y,w,h,d,c=metal,tilt=0)=>g.box(gunX,bore+y,-z,w,h,d,c,c===wood?12:10,0,tilt)
  const barrel=(a,b,h,r,R,c=metal)=>g.rod([gunX,bore+h,-a],[gunX,bore+h,-b],r,R,c,7,10)
  if(smg&&side){
-   for(const h of [-.091,-.025])g.rod([gunX,bore+h,-.104],[gunX,bore-.021,-.327],.013,.013,metal,6)
+   for(const h of [-.106,-.021])g.rod([gunX,bore+h,-.104],[gunX,bore-.021,-.327],.009,.009,metal,6)
    block(.099,-.064,.043,.114,.021)
  }else if(gunner&&!side){
-   block(.205,-.016,.082,.075,.284)
+   block(.205,-.022,.045,.046,.274,metal,.13)
+   block(.077,-.047,.057,.113,.019,iron)
+ }else if(side&&(gunner||support)){
+   block(.156,-.018,.068,.091,.193,wood,.09)
+   block(.281,-.008,.059,.058,.108,wood)
+   block(.058,-.028,.069,.102,.013,iron)
  }else{
    block(.173,-.045,.066,.094,.186,wood,.16)
    block(.083,-.06,.072,.101,.017,iron,.1)
    block(.299,-.031,.057,.064,.148,wood,.13)
  }
- if(!rifle)block(.315,-.088,.055,.143,.062,smg||side&&support?wood:iron,.23)
+ if(!rifle&&!bar)block(.315,-.088,.055,.143,.062,smg&&!side||side&&support?wood:iron,-.23)
+ block(.372,-.065,.016,.012,.095,iron)
+ block(.415,-.043,.016,.052,.012,iron)
  if(gunner){
    block(.47,-.026,.111,.135,.361)
    block(.47,.048,.128,.03,.349,edge)
@@ -255,48 +262,68 @@ function longGun(side,role){
      g.box(-.019,-.062,-.49,.148,.207,.211,0x62663e,10)
      g.box(-.02,.027,-.49,.16,.031,.218,0x74744b,10)
    }
-   barrel(.62,end-.073,0,.053,.041)
-   for(let i=0;i<7;i++)block(.742+i*.056,0,.102-i*.003,.025,.032,0x171c1b)
+   if(side)block(.88,0,.081,.076,.52)
+   else barrel(.62,end-.073,0,.047,.047)
+   const vents=side?8:12
+   for(let i=0;i<vents;i++){
+     const distance=.683+i*(end-.786)/vents
+     block(distance,0,side?.084:.095,.021,side?.032:.019,0x171c1b)
+   }
+   for(let i=0;i<6;i++)g.box(.055-i*.022,.1,-.485,.018,.018,.104,0xb68f55,10)
    barrel(end-.084,end,0,.031,side?.052:.035,iron)
  }else{
    if(rifle){
-     const tip=end-(role===4?.214:.174)
+     const tip=end-(role===4?.195:garand?.112:.156)
      block(.464,-.029,.064,.053,.29,wood)
      barrel(.525,tip,-.014,.045,.032,wood)
      barrel(.604,.627,-.014,.046,.046,iron)
      barrel(tip-.027,tip-.004,-.014,.035,.035,iron)
-     if(side||scope)g.rod([gunX,.056,-.377],[.196,.006,-.367],.013,.018,edge,6)
-     if(role===4)block(.463,-.084,.055,.11,.094,iron,.07)
+     if(scope||side&&role===0)g.rod([gunX,.056,-.377],[.196,.006,-.367],.013,.018,edge,6)
+     if(role===4)block(.463,-.084,.055,side?.105:.13,side?.11:.084,iron,.07)
+     if(garand)barrel(tip-.02,end-.019,-.027,.014,.014,metal)
+     if(side&&role===4)block(.678,.02,.058,.045,.259,wood)
    }else{
-     block(.444,-.092,.057,smg?.215:.172,smg?.061:.096,iron,smg?.05:-.075)
-     if(support&&side)block(.476,-.197,.057,.107,.099,iron,-.4)
+     block(.462,-.101,.057,smg?.238:.163,smg?.061:.106,iron,smg?0:.08)
+     if(support&&side){
+       block(.498,-.205,.057,.113,.101,iron,.43)
+       barrel(.519,.827,.027,.024,.017,iron)
+       for(let i=0;i<4;i++)block(.55+i*.049,.003,.073,.016,.025,0x171c1b)
+     }
      block(.619,-.021,.07,.07,smg?.171:.239,side?metal:wood)
-     if(support&&!side)barrel(.609,1.012,-.041,.019,.016,iron)
+     if(bar)barrel(.609,1.042,-.041,.019,.016,iron)
+     if(smg&&side){
+       barrel(.312,.648,.006,.039,.035,metal)
+       block(.745,-.023,.014,.012,.108,iron)
+     }
    }
    barrel(.503,end,0,.022,.015,iron)
-   block(.415,0,.076,rifle?.052:.091,.225)
+   if(!(smg&&side))block(.415,0,.076,rifle?.052:.091,.225)
    block(.438,.023,.078,.018,.118,edge)
    barrel(end-.031,end,0,.022,.022,metal)
  }
  barrel(end,end+.001,0,gunner?.023:.012,gunner?.023:.012,0x14191c)
- block(end-.111,.04,.013,.061,.022,iron)
- block(.349,.042,.041,.049,.043,iron)
+ if(!scope){
+   block(end-(gunner?.138:.05),.04,.013,gunner?.096:.061,.022,iron)
+   block(side&&!smg?.618:.349,.042,.041,gunner?.085:.049,.043,iron)
+ }
  if(scope){
    for(const z of [.416,.564])block(z,.062,.032,.068,.025)
    barrel(.333,.681,.094,.029,.03,iron)
-   barrel(.571,.699,.094,.031,.047,iron)
-   barrel(.692,.703,.094,.037,.037,0x182b2b)
+   barrel(.571,.699,.094,.031,side?.047:.032,iron)
+   barrel(.692,.703,.094,side?.037:.028,side?.037:.028,0x182b2b)
  }
  return g
 }
 
 function sidearm(side){
  const g=arms(side,true,false)
- g.box(pistolX,-.032,-.587,.054,.14,.071,leather,12,0,.23)
- g.box(pistolX,.043,-.647,.062,.062,side?.158:.223,iron,10)
- g.box(pistolX,.073,-.649,.037,.011,side?.156:.22,edge,10)
+ g.box(pistolX,-.032,-.587,.054,.14,.071,side?0x492e26:leather,12,0,-.23)
+ const center=side?-.622:-.655
+ g.box(pistolX,.043,center,.062,.062,side?.158:.223,iron,10)
+ g.box(pistolX,.073,center,.037,.011,side?.156:.22,edge,10)
  g.box(pistolX,.086,-.56,.04,.013,.02,iron)
- g.rod([pistolX,bore,-.714],[pistolX,bore,-pistolLength],.018,.017,iron,7)
+ g.rod([pistolX,bore,-.69],[pistolX,bore,-pistolLength],.018,.017,iron,7)
+ g.box(pistolX,.077,-.748,.011,.018,.012,iron)
  return g
 }
 
@@ -314,14 +341,15 @@ export function soldierModels(r){
    const normal=r.mesh(arms(side,false,false)),heavy=r.mesh(arms(side,false,true))
    for(let role=0;role<roles.length;role++){
      models.push({...common,arms:role===GUNNER?heavy:normal,
-       gear:r.mesh(equipment(side,role)),gun:r.mesh(longGun(side,role)),length:lengths[side][role]})
+       gear:r.mesh(equipment(side,role)),gun:r.mesh(longGun(side,role)),
+       length:lengths[side][role],hasBipod:!!weapons[side][role].bipod})
    }
  }
  return models
 }
 
 // Animate from public pawn fields only, for both local bots and remote players.
-export function drawSoldier(r,model,a,time,burst,bipod){
+export function drawSoldier(r,model,a,time,burst,bipod,foldedBipod){
  const dead=a.hp<=0,crouch=a.crouch,braced=!dead&&!a.pistol&&!!a.bipod
  const fall=dead?clamp((a.spawnIn-a.dead)*2.8,0,1):0,up=1-fall
  const stride=dead||braced?0:Math.min(1,a.moving*(a.human?1:.35))
@@ -370,16 +398,19 @@ export function drawSoldier(r,model,a,time,burst,bipod){
  const z=.487*s-.021*c+(braced?.008:.035)*recoil
  let y=height+.487*c+.021*s+breath
  if(braced){
-   // Keep the shared bipod mesh upright on the support. Its feet are
-   // .375 m below the barrel and the hinge is .752 m ahead of the stock.
+   // The first-person weapon origin is .32 m forward of the shoulder.
+   const hinge=.32+.752
    const rest=a.bipod.height-a.y+.375
-   y=rest-bore*cos-.752*sin
-   draw(bipod,gunX,rest,z+bore*sin+.752*(1-cos))
+   y=rest-bore*cos-hinge*sin
+   draw(bipod,gunX,rest,z+bore*sin+.752-hinge*cos)
  }
  if(a.pistol)draw(model.sidearm,0,y,z,aim)
  else{
    draw(model.arms,0,y,z,aim)
    draw(model.gun,0,y,z,aim)
+   if(!braced&&model.hasBipod){
+     draw(foldedBipod,gunX,y+bore*cos+.32*sin,z+bore*sin-.32*cos,aim)
+   }
  }
  if(recoil){
    const length=a.pistol?pistolLength:model.length

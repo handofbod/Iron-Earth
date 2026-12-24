@@ -1,25 +1,52 @@
 import {ground} from './soil.js'
-import {bases,cell,D,trace} from './field.js'
+import {bases,cell,D,trace,visible,pathTo} from './field.js'
 import {sides} from './arsenal.js'
 const adjective=['Allied','Axis']
 export const GOAL=3, LIMIT=720, RETURN=25
 const near=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 export function standard(team){return {team,...bases[team],y:0,carrier:null,home:true,backAt:0}}
 export function spawnPoint(m,a){
-  let best=-Infinity,spot
-  for(let n=0;n<26;n++){
-    const x=31.5+Math.floor(34*m.r()),z=a.team?5.5+Math.floor(10*m.r()):D-5.5-Math.floor(10*m.r())
-    if(m.map.surface[cell(x,z)]!==0)continue
-    let value=m.r()*4
-    for(const b of m.pawns){
-      if(a===b||b.hp<=0||b.x===undefined)continue
-      const d=Math.hypot(b.x-x,b.z-z)
-      if(d<2.6)value-=100*(2.6-d)
-      if(b.team!==a.team&&d<28)value-=(28-d)*1.2
+  const rear=z=>a.team?z:D-z
+  const living=m.pawns.filter(b=>b!==a&&b.hp>0&&rear(b.z)<68)
+  const enemies=living.filter(b=>b.team!==a.team)
+  const loss=m.squads[a.team].spawnLoss
+  const recent=loss&&loss.until>m.time&&rear(loss.z)<26
+  const overrun=recent||enemies.some(b=>rear(b.z)<24&&b.x>22&&b.x<74)
+  const candidates=[]
+  // The tents shield two scatter areas behind the flag. Sample both when
+  // the camp is occupied or a distant shooter can see into it.
+  function sample(start,width,count,flank){
+    for(let i=0;i<count;i++){
+      const x=start+.5+Math.floor(width*m.r()),z=rear(5.5+Math.floor(10*m.r()))
+      const index=cell(x,z)
+      if(m.map.surface[index]!==0||m.map.gaps[index])continue
+      const point={x,y:0,z}
+      let risk=m.r()*8+(flank?0:overrun?40:-5)
+      for(const b of living){
+        const d=near(b,point)
+        if(d<2.6)risk+=1000*(2.6-d)
+        if(b.team===a.team)continue
+        risk+=Math.max(0,26-d)*2
+        if(d<12)risk+=150
+        if(d<52&&visible(m.map,b,point))risk+=68-d
+      }
+      if(recent)risk+=Math.max(0,26-near(loss,point))*3
+      for(const shell of m.shells)if(near(shell,point)<9)risk+=220
+      candidates.push({point,risk,index,flank})
     }
-    if(value>best){spot={x,z};best=value}
   }
-  return spot||{x:47.5,z:a.team?7.5:D-7.5}
+  sample(31,34,40,false)
+  if(overrun||enemies.length||candidates.every(c=>c.risk>=8)){
+    sample(6,16,20,true)
+    sample(74,16,20,true)
+  }
+  candidates.sort((a,b)=>a.risk-b.risk)
+  const base=bases[a.team],goal=cell(base.x,base.z)
+  for(const c of candidates){
+    // Player-built walls can cut off a flank. A partial path stops short.
+    if(!c.flank||pathTo(m.map,c.index,goal,a.team)[0]===goal)return c.point
+  }
+  return {x:47.5,z:rear(7.5)}
 }
 function report(m,kind,team,actor){
   m.notice={kind,team,actorId:actor?.id,until:m.time+2.6}

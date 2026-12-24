@@ -58,7 +58,7 @@ function checkPose(m,gun,parts,sleeves){
     checkClearance(mesh,transform,parts.get(gun.mesh),receiver,m.gun.name)
     if(m.action==='belt')checkClearance(mesh,transform,parts.get(gun.mag),m.side?drum:box,m.gun.name)
   }
-  for(const hand of [gun.hand,gun.trigger,gun.pinch,gun.cradle,gun.grasp])if(parts.has(hand))check(hand,parts.get(hand))
+  for(const hand of [gun.hand,gun.trigger,gun.wrap,gun.pinch,gun.cradle,gun.grasp])if(parts.has(hand))check(hand,parts.get(hand))
   for(const sleeve of sleeves)check(gun.sleeve,sleeve)
 }
 
@@ -120,6 +120,18 @@ for(const side of [0,1])for(let role=0;role<=PISTOL;role++){
   }
 }
 console.log('All 14 weapons passed empty, partial and reserve-limited reloads and first-person animation checks')
+
+for(const side of [0,1])for(let role=0;role<=PISTOL;role++){
+  const log=[],m=setup(side,role,log)
+  m.ammo=2
+  step(m,{tap:true})
+  while(m.p.cool>0)step(m)
+  assert.ok(!log.includes('ping'))
+  step(m,{tap:true})
+  assert.equal(m.ammo,0)
+  step(m,{reload:true})
+  assert.equal(log.filter(event=>event==='ping').length,side===0&&role===0?1:0)
+}
 
 // Test every loose-round count both as a top-up and with a depleted reserve.
 // Switching away must keep exactly the rounds already inserted.

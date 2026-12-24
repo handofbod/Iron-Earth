@@ -183,7 +183,7 @@ export class Player{
     const {x,y,z,len,wall,victim}=s
     this.match.emit({type:'shot',actorId:p.id,weapon:this.pistol?PISTOL:p.role,impact:{x,y,z,len,wall:!!wall,victimId:victim?.id}})
     if(s.victim)this.match.damage(s.victim,p,g.damage*(s.head?2:1),s.head)
-    if(!this.ammo&&this.action==='clip')this.emit('ping')
+    if(!this.ammo&&this.action==='clip')this.match.emit({type:'ping',actorId:p.id})
   }
   toolTarget(){
     const p=this.p,[dx,dy,dz]=dir(p.yaw,p.pitch)
@@ -268,7 +268,8 @@ export class Player{
     move(this.match.map,p,(sx*f+cz*r)*speed,(sx*r-cz*f)*speed,dt,input.jump&&p.vy<=0)
     if(!p.grounded)p.bipod=null
     const d=Math.hypot(p.x-ox,p.z-oz)
-    p.moving=d>dt*.1?1:0
+    p.speed=dt>0?d/dt:0
+    p.moving=p.speed>.1?1:0
     p.step+=d*3.2
     if(p.grounded){
       this.bob+=d*2.35;this.stepTime-=d

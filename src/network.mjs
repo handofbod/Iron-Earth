@@ -52,7 +52,7 @@ try{
   a.send({type:'deploy',team:0,role:4})
   const initial=await a.next('state')
   assert.equal(initial.mapId,'redoubt')
-  assert.equal(initial.pawns.length,16)
+  assert.equal(initial.pawns.length,24)
   assert.equal(initial.terrain.length,0)
   const b=await connect()
   const join={type:'join',team:1,role:0,code,version:PROTOCOL,mapId:'village'}

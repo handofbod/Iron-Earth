@@ -1,5 +1,6 @@
 import {art} from './art.js'
-import {weapons,roles,sides,icons,profile,pistols,grenades} from './arsenal.js'
+import {weapons,roles,sides,icons,pistols,PISTOL,grenades} from './arsenal.js'
+import {profile} from './weapon-profiles.js'
 import {sound} from './sound.js'
 import {PrivateRoom} from './network.js'
 import {defaultMap} from './maps.js'
@@ -60,6 +61,7 @@ const rows=roles.map((name,i)=>{
 function update(){
  if(room?.code)room.send({type:'loadout',team:side,role})
  $('pistolName').textContent=pistols[side].name
+ $('pistolProfile').innerHTML=profile(side,PISTOL)
  $('grenadeName').textContent='2 × '+grenades[side]+(side?'s':' grenades')
  menu.classList.toggle('german',!!side)
  choices.forEach((b,i)=>b.setAttribute('aria-pressed',i===side))
@@ -123,7 +125,7 @@ function connect(code){
      invite.rel='noopener'
      invite.textContent='Open a second tab ↗'
      $('partner').replaceChildren('This device only · ',invite)
-   }else $('partner').textContent='Invite a friend or deploy now with 15 bots.'
+   }else $('partner').textContent='Invite a friend or deploy now with 23 bots.'
    if(!first&&!!partner!==!!other)toast(other?'A friend joined the room.':'Your friend left the room.')
    if(other?.deployed&&!partner?.deployed&&!first)toast('Friend deployed · '+sides[other.team])
    partner=other

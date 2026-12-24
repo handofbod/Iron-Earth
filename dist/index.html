@@ -54,7 +54,7 @@
     <section>
       <h2>Select role</h2>
       <div id="roles" role="group" aria-label="Select role"></div>
-      <div class="kit"><svg viewBox="0 0 38 25"><path d="M1 2H4V1H7V2H32V0H34V2H37V8H29L27 10H19Q18 16 12 15H9L7 23H0L4 10L0 8Z M11 10L10 14H14L17 10Z"/></svg><span id="pistolName"></span><i></i><svg viewBox="0 0 38 25" class="stickBomb"><path transform="rotate(38 17 13)" d="M11 0h14v10h-5v14h-4V10h-5Z"/></svg><svg viewBox="0 0 38 25" class="fragBomb"><path d="M12 2h10v4l5 5v8l-5 5H11l-4-5v-8l5-5Z M21 2l5-2 5 11-2 1-5-9Z"/></svg><span id="grenadeName"></span></div>
+      <div class="kit"><span id="pistolProfile"></span><span id="pistolName"></span><i></i><svg viewBox="0 0 38 25" class="stickBomb"><path transform="rotate(38 17 13)" d="M11 0h14v10h-5v14h-4V10h-5Z"/></svg><svg viewBox="0 0 38 25" class="fragBomb"><path d="M12 2h10v4l5 5v8l-5 5H11l-4-5v-8l5-5Z M21 2l5-2 5 11-2 1-5-9Z"/></svg><span id="grenadeName"></span></div>
     </section>
     <div id="lobby" hidden>
       <div class="roomInfo">
@@ -74,7 +74,7 @@
   </div>
   <button id="mapButton" aria-haspopup="dialog">
     <canvas id="mapThumb" width="144" height="228" aria-hidden="true"></canvas>
-    <span><span id="mapAction"></span><strong id="mapName"></strong><small>Capture the flag <b>/</b> 8 vs 8</small></span>
+    <span><span id="mapAction"></span><strong id="mapName"></strong><small>Capture the flag <b>/</b> 12 vs 12</small></span>
   </button>
 </main>
 <div id="game" hidden>
@@ -137,11 +137,12 @@
     <p><strong>Shovel</strong> · Dig the gold block or build in the green space against its face. You can cut openings under existing cover.</p>
     <label>Look sensitivity <input id="sensitivity" type="range" min="20" max="220" value="100"><output id="sensOut">100%</output></label>
     <label>Sound volume <input id="level" type="range" min="0" max="100" value="65"><output id="levelOut">65%</output></label>
+    <a class="credits" href="weapon-credits.html" target="_blank" rel="noopener">Weapon references and credits</a>
   </section>
 </div>
 <dialog id="mapDialog" class="dialog" aria-labelledby="mapTitle">
   <button class="close" aria-label="Cancel"><svg><use href="#close"/></svg></button>
-  <div class="kicker">Normandy &nbsp; / &nbsp; 8 vs 8</div>
+  <div class="kicker">Normandy &nbsp; / &nbsp; 12 vs 12</div>
   <h3 id="mapTitle">Select map</h3>
   <div id="maps"></div>
 </dialog>

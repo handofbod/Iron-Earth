@@ -68,8 +68,8 @@ console.log('Movement, jump and all twelve primary weapon timings passed at 60 H
 for(let s=0;s<2;s++)for(let role=0;role<weapons[s].length;role++){
   const log=[],m=singlePlayer(s,role,event=>log.push(event.type),3394)
   const {match}=m
-  assert.equal(match.bots.filter(a=>a.team===s).length,7)
-  assert.equal(match.bots.filter(a=>a.team!==s).length,8)
+  assert.equal(match.bots.filter(a=>a.team===s).length,11)
+  assert.equal(match.bots.filter(a=>a.team!==s).length,12)
   assert.equal(m.gun,weapons[s][role])
   assert.equal(m.soil,role===4?8:2)
   const p=m.p,bot=match.bots.find(a=>a.team!==s)

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {maps} from '../dist/maps.js'
-import {makeField,W,D,cell,bases,inSpawn,pathTo} from '../dist/field.js'
+import {makeField,W,D,cell,bases,inSpawn,pathTo,visible} from '../dist/field.js'
 import {Match,singlePlayer} from '../dist/match.js'
 import {coordinate,reportContact,orders} from '../dist/tactics.js'
 import {scenery,terrain,verge} from '../dist/scenery.js'
@@ -24,6 +24,35 @@ for(const {id} of maps){
     assert.equal(field.surface[start],0)
     assert.equal(pathTo(field,cell(48,team?9:D-9),start,team)[0],start)
     assert.equal(pathTo(field,start,end,team)[0],end)
+
+    const {match,p}=singlePlayer(team,0,undefined,12,id)
+    const camper=match.bots.find(b=>b.team!==team)
+    Object.assign(camper,{x:48.5,z:team?9.5:D-9.5})
+    const flanks=new Set()
+    for(let i=0;i<24;i++){
+      const soldier=i%2?p:match.bots.find(b=>b.team===team)
+      match.spawn(soldier)
+      const {x,z}=soldier
+      assert.ok(!inSpawn(team,x,z)&&!visible(match.map,camper,soldier))
+      assert.equal(match.map.surface[cell(x,z)],0)
+      assert.equal(pathTo(match.map,cell(x,z),start,team)[0],start)
+      assert.ok(soldier.guard>0)
+      flanks.add(x<W/2)
+    }
+    assert.equal(flanks.size,2)
+    // One flank is now sealed off and the other must handle the next wave.
+    for(let z=2;z<D-2;z++)match.map.surface[cell(23,z)]=3
+    match.spawn(p)
+    assert.ok(p.x>74)
+    Object.assign(p,{x:47.5,z:camper.z,guard:0})
+    match.damage(p,camper,100)
+    camper.hp=0
+    match.time+=4
+    match.spawn(p)
+    assert.ok(!inSpawn(team,p.x,p.z))
+    match.time+=16
+    match.spawn(p)
+    assert.ok(inSpawn(team,p.x,p.z))
   }
   for(const build of [scenery,terrain,verge]){
     const data=build(field).finish()
@@ -56,12 +85,12 @@ function opening(seed){
   const m=new Match({humans:[],seed})
   m.tick(1/60)
   const guard=m.bots.find(a=>a.team===0&&a.job==='patrol')
-  return {guard:guard.id,goals:m.bots.slice(0,8).map(a=>a.goal)}
+  return {guard:guard.id,goals:m.bots.filter(a=>a.team===0).map(a=>a.goal)}
 }
 const waves=Array.from({length:8},(_,i)=>opening(i))
 assert.deepEqual(opening(2),waves[2])
 assert.ok(new Set(waves.map(w=>w.guard)).size>=3)
-for(let i=0;i<8;i++)assert.ok(new Set(waves.map(w=>w.goals[i])).size>=3)
+for(let i=0;i<12;i++)assert.ok(new Set(waves.map(w=>w.goals[i])).size>=3)
 
 const m=new Match({humans:[],seed:3})
 coordinate(m,0)
@@ -82,10 +111,10 @@ coordinate(m,0)
 assert.equal(m.squads[0].reports.length,0)
 assert.equal(defenders().length,1)
 m.time=15
-for(const team of [0,1])Object.assign(m.flags[team],{home:false,carrier:m.pawns[8*(1-team)]})
+for(const team of [0,1])Object.assign(m.flags[team],{home:false,carrier:m.pawns[12*(1-team)]})
 coordinate(m,0)
 assert.equal(m.pawns[0].job,'carry')
 assert.equal(orders(m,m.pawns[0]),bases[0])
 assert.equal(m.bots.filter(a=>a.job==='escort').length,1)
-assert.equal(m.bots.filter(a=>a.job==='recover').length,6)
+assert.equal(m.bots.filter(a=>a.job==='recover').length,10)
 console.log('Seeded route variation, local sightings, reinforcement, expiry and flag recovery passed')
