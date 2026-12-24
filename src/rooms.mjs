@@ -72,6 +72,17 @@ assert.ok(!a.last('state').events.some(e=>e.recipientId===pb.id))
 guest.apply(b.last('state'))
 view.apply(a.last('state'))
 assert.equal(view.player.match.pawns[pb.id].z,guest.player.p.z)
+// A previously observed human moves between adjacent snapshots. The legs
+// must advance in step with the displayed position, even on a busy frame.
+const remote=view.player.match.pawns[pb.id]
+const z0=remote.z,step0=remote.step
+step(3)
+view.apply(a.last('state'))
+const z1=remote.z,step1=remote.step
+assert.ok(step1>step0&&z1!==z0)
+view.received=performance.now()-20
+view.frame({})
+assert.ok(Math.abs((remote.z-z0)/(z1-z0)-(remote.step-step0)/(step1-step0))<1e-8)
 step(TICK_RATE)
 const stopped=pb.z
 step(3)

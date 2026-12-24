@@ -1,66 +1,6 @@
 import {hands,heldGrip} from './arms.js'
 import {Mesh,tint,tau} from './mesh.js'
 import {GUNNER} from './arsenal.js'
-// All meshes face north, so the same poses can be used on either side.
-const olive=0x686641,grey=0x48565a,leather=0x4b3425,web=0x89754d,boot=0x382e26
-export function soldier(side,role){
- let g=new Mesh()
- const leg=new Mesh(),tunic=side?grey:olive,belt=side?0x443831:web,helmet=side?0x3d4a4c:0x575938,skin=0xb8835f
- leg.rod([0,-.01,0],[0,-.47,.02],.128,.101,tint(tunic,.81),6,11)
- leg.rod([0,-.42,.02],[0,-.78,0],.107,.072,tint(tunic,.7),6,11)
- leg.rod([0,-.57,0],[0,-.83,0],.1,.088,side?boot:0x766546,6,11)
- leg.box(0,-.834,-.057,.188,.143,.31,boot,10)
- leg.box(0,-.9,-.055,.195,.035,.32,0x211e1b)
- g.box(0,.93,0,.44,.32,.335,tint(tunic,.78),11)
- g.box(0,1.22,0,.48,.47,.338,tunic,11)
- g.box(0,1.015,0,.508,.089,.37,belt,11)
- for(const i of [-1,1]){
-   g.box(.15*i,1.22,-.174,.13,.16,.034,tint(tunic,1.14),11)
-   g.box(.138*i,1.064,-.211,.165,.134,.081,belt,11)
-   g.rod([.12*i,1.016,-.202],[.187*i,1.467,-.134],.037,.044,belt,5,11)
-   g.box(.183*i,1.425,.02,.072,.073,.34,belt,11)
- }
- g.box(0,1.27,.235,.398,.396,.24,tint(tunic,.72),11)
- g.box(0,1.365,.35,.37,.15,.047,belt,11)
- g.rod([-.252,1.049,.271],[.252,1.049,.271],.093,.093,0x726546,6,11)
- for(const i of [-1,1])g.box(.12*i,1.236,.376,.037,.325,.02,leather)
- g.rod([0,1.38,-.02],[0,1.57,-.06],.125,.1,skin,6)
- g.box(0,1.597,-.071,.262,.266,.25,skin,11)
- g.box(0,1.607,-.2,.183,.036,.017,0x503c2c)
- g.box(0,1.57,-.203,.055,.081,.061,skin)
- g.box(0,1.589,.04,.265,.208,.092,0x48382a)
- g.rod([0,1.651,-.054],[0,1.695,-.06],side?.215:.206,.206,helmet,11,10)
- g.rod([0,1.69,-.062],[0,1.79,-.064],.193,.16,helmet,10,10)
- g.rod([0,1.79,-.064],[0,1.842,-.068],.16,.09,tint(helmet,1.08),10)
- if(side)g.box(0,1.626,.044,.334,.112,.186,helmet)
- else g.rod([0,1.692,-.062],[0,1.721,-.064],.195,.19,0x71643f,10)
- for(const [shoulder,elbow,hand] of [
-  [[-.247,1.37,-.011],[-.308,1.109,-.28],[-.065,1.327,-.561]],
-  [[.245,1.387,-.016],[.363,1.132,-.151],[.119,1.306,-.31]]]){
-   g.rod(shoulder,elbow,.127,.094,tunic,6,11)
-   g.rod(elbow,hand,.092,.068,tint(tunic,.93),6,11)
-   g.box(...hand,.132,.144,.13,leather)
- }
- g.box(-.346,1.302,-.091,.031,.102,.116,side?0x243038:0x8b8058)
- const body=g
- g=new Mesh()
- g.box(.111,1.361,-.274,.102,.116,.471,0x59402a,12)
- g.box(.072,1.387,-.512,.094,.102,.438,0x373732,10)
- g.rod([.072,1.408,-.535],[.072,1.408,role===1?-.777:-.957],.04,.026,0x34342e,7)
- if(role===2||role===1)g.box(.076,1.28,-.443,.071,.19,.104,0x303333)
- if(role===GUNNER){
-   g.box(.064,1.39,-.46,.163,.14,.46,0x333b3a,10)
-   g.rod([.07,1.41,-.62],[.07,1.41,-1.16],.058,.04,0x333939,8,10)
-   if(side)g.rod([-.13,1.35,-.5],[.03,1.35,-.5],.12,.12,0x505743,10)
-   else g.box(-.077,1.3,-.488,.14,.22,.22,0x495237,10)
- }
- if(role===3)g.rod([.087,1.46,-.372],[.087,1.46,-.645],.041,.041,0x21211f,7)
- const sidearm=new Mesh()
- sidearm.box(.093,1.328,-.385,.066,.15,.093,leather,12,0,.22)
- sidearm.box(.093,1.416,-.46,.075,.074,.254,0x343b40,10)
- sidearm.rod([.093,1.416,-.52],[.093,1.416,-.625],.032,.023,0x292e34,7)
- return {body,leg,gun:g,sidearm}
-}
 // Bevelled sections along the barrel, with continuous grain on wooden parts.
 // Each row gives depth, centre height, half width and half height.
 function contour(g,sections,color,texture=10){

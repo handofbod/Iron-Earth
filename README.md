@@ -86,6 +86,7 @@ Serving the static files in `dist/` over HTTP or HTTPS supports solo play withou
 - `maps.js` describes the battlefields. `soil.js` tracks solid layers and gaps. `field.js` builds the grid and handles collision and routing. `map-menu.js` draws previews from that grid.
 - `flags.js` handles objective rules, `tactics.js` assigns duties and waypoints, `squad.js` runs bot movement and combat, and `ordnance.js` handles grenades.
 - `scenery.js`, `mesh.js` and `models.js` build the world and weapon models. `arms.js` builds the first-person gloves, finger poses and sleeves. `scene.js` animates them and positions each sleeve from its wrist. `lighting.js` shades static meshes and generates the ground shadow map when terrain changes.
+- `soldiers.js` builds the soldiers seen on the battlefield. Bots and other players share uniform and limb meshes by faction, with equipment and primary weapons per role. The renderer solves knee and boot positions from the stride and stance. It uses the same shoulder pivot for the weapon, grip and muzzle flash. The multiplayer client interpolates stride with position between snapshots.
 - `graphics.js` handles WebGL 2 and dynamic light sources. `raster.js` also supports the WebAssembly fallback. Both use the same meshes, camera, scene lighting and shadow atlas.
 - `battle.js` handles input, audio events and the game loop. `hud.js` draws markers, maps, effects and scores.
 - `gunfire.js` generates original samples for each primary and sidearm. `sound.js` handles stereo positioning, distance and the ambient mix of wind, distant bursts and artillery. The master volume and mute controls apply to all sounds.
@@ -116,7 +117,7 @@ npm test
 npm run test:network
 ```
 
-`npm test` includes the offline baseline, seeded rounds on every map, reload timing and animation checks for all 14 firearms, patrol and contact checks, and in-memory room tests. `npm run test:network` starts a temporary loopback listener and exercises real WebSocket clients, including map selection, room isolation and disconnects.
+`npm test` includes the offline baseline, seeded rounds on every map, reload timing and animation checks for all 14 firearms, soldier poses and foot contact, patrol and contact checks, and in-memory room tests. `npm run test:network` starts a temporary loopback listener and exercises real WebSocket clients, including map selection, room isolation and disconnects.
 
 ### Local simulation API
 

@@ -35,12 +35,13 @@ export class NetworkView{
     this.motion=[]
     this.received=performance.now()
     for(const pawn of pawns){
-      const {x,y,z,hp,human}=pawn
+      const {x,y,z,step,hp,human}=pawn
       const values=state.pawns[pawn.id]
       pawnFields.forEach((key,i)=>{pawn[key]=values[i]})
       // Blend adjacent frames, never a spawn or a change of controller.
       if(!initial&&hp>0&&pawn.hp>0&&human===pawn.human&&Math.hypot(pawn.x-x,pawn.z-z)<2){
-        this.motion.push({pawn,x,y,z,dx:pawn.x-x,dy:pawn.y-y,dz:pawn.z-z})
+        // Keep footfalls in sync with the interpolated distance travelled.
+        this.motion.push({pawn,x,y,z,step,dx:pawn.x-x,dy:pawn.y-y,dz:pawn.z-z,dStep:pawn.step-step})
       }
     }
     const {time,ended,scores,overtime,notice,blasts}=state
@@ -78,10 +79,11 @@ export class NetworkView{
   frame(input){
     const now=performance.now()
     const t=clamp((now-this.received)*SNAPSHOT_RATE/1000,0,1)
-    for(const {pawn,x,y,z,dx,dy,dz} of this.motion){
+    for(const {pawn,x,y,z,step,dx,dy,dz,dStep} of this.motion){
       pawn.x=x+dx*t
       pawn.y=y+dy*t
       pawn.z=z+dz*t
+      pawn.step=step+dStep*t
       if(pawn===this.player.p)this.player.eye=this.eye-dy*(1-t)
     }
     if(input.tap)this.next.tap=true

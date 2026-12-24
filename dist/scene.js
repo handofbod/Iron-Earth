@@ -1,6 +1,7 @@
 import {scenery,terrain,verge} from './scenery.js'
 import {lightScene} from './lighting.js'
-import {soldier,weapon,shovel,pistol,grenade,standardMesh,bipod} from './models.js'
+import {weapon,shovel,pistol,grenade,standardMesh,bipod} from './models.js'
+import {soldierModels,drawSoldier} from './soldiers.js'
 import {Mesh} from './mesh.js'
 import {roles} from './arsenal.js'
 import {feed,openSeconds,closeSeconds,roundAt,boltReturn} from './reload.js'
@@ -11,11 +12,8 @@ export class Scene{
  constructor(r){
    this.r=r
    r.reset()
-   this.person=[];this.bipod=r.mesh(bipod())
-   for(let s=0;s<2;s++)for(let k=0;k<roles.length;k++){
-     const {body,leg,gun,sidearm}=soldier(s,k)
-     this.person.push({body:r.mesh(body),leg:r.mesh(leg),gun:r.mesh(gun),sidearm:r.mesh(sidearm)})
-   }
+   this.person=soldierModels(r)
+   this.bipod=r.mesh(bipod())
    const burst=new Mesh()
    burst.oval(0,0,0,.093,.097,.112,0xffc451,6,3)
    burst.oval(0,0,-.087,.06,.059,.136,0xfff6b8,5,3)
@@ -128,21 +126,9 @@ export class Scene{
      const k=r.project(a.x,a.y+1,a.z)
      if(!k||k.x< -k.s*1.2||k.x>r.w+k.s*1.2)continue
      const model=this.person[a.team*roles.length+a.role]
-     const stride=dead?0:Math.min(1,a.moving*(a.human?1:.35))
-     const phase=Math.sin(a.step),yaw=a.yaw
-     const fall=dead?Math.min(1,(a.spawnIn-a.dead)*3.6):0
-     const roll=fall*1.53,cy=a.y-(a.crouch&&!dead?.6:0)+.018*Math.abs(phase)*stride+fall*.18
      r.illuminate(a.x,a.z,a.flash>0?.6:0)
-     r.draw(this.blob,a.x,a.y+.003,a.z,yaw)
-     r.draw(model.body,a.x,cy,a.z,yaw,roll)
-     r.draw(a.pistol?model.sidearm:model.gun,a.x,cy,a.z,yaw,roll)
-     if(a.bipod)r.draw(this.bipod,a.x,cy+1.39,a.z,yaw)
-     const sn=Math.sin(yaw),cs=Math.cos(yaw)
-     for(const s of [-1,1]){
-       const x=a.x+s*cs*.118-Math.sin(roll)*.9*sn,z=a.z+s*sn*.118+Math.sin(roll)*.9*cs
-       r.draw(model.leg,x,cy+.91*Math.cos(roll),z,yaw,roll+phase*.61*stride*s)
-     }
-     if(!dead&&a.flash>0)r.draw(this.burst,a.x+sn*(a.pistol?.65:.99),cy+1.405,a.z-cs*(a.pistol?.65:.99),yaw)
+     r.draw(this.blob,a.x,a.y+.003,a.z,a.yaw)
+     drawSoldier(r,model,a,match.time,this.burst,this.bipod)
    }
    r.r.lighting(1,1,1)
    if(p.hp>0&&!(m.scoped&&m.aim>.79)){

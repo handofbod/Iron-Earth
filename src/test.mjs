@@ -7,7 +7,7 @@ import {ordnance,advance,launch} from '../dist/ordnance.js'
 import {weapons,pistols} from '../dist/arsenal.js'
 import {cell,pathTo,visible,makeField,W,D,bases,inSpawn,protectedCell} from '../dist/field.js'
 import {scenery,terrain,verge} from '../dist/scenery.js'
-import {soldier,weapon,shovel,pistol,grenade,standardMesh} from '../dist/models.js'
+import {weapon,shovel,pistol,grenade,standardMesh} from '../dist/models.js'
 function step(m,n=1,input={}){
   const inputs={[m.p.id]:input}
   for(let i=0;i<n;i++)m.match.tick(1/60,inputs)
@@ -109,7 +109,7 @@ for(let s=0;s<2;s++)for(let role=0;role<weapons[s].length;role++){
   m.equip(1);m.reloadGun();step(m,110)
   assert.equal(m.ammo,pistols[s].mag)
   assert.equal(m.reserve,m.gun.mag*6-1)
-  const meshes=[...Object.values(weapon(s,role)),...Object.values(pistol(s)),soldier(s,role).body,shovel(s),standardMesh(s,0),grenade(s,true)].filter(g=>g.finish)
+  const meshes=[...Object.values(weapon(s,role)),...Object.values(pistol(s)),shovel(s),standardMesh(s,0),grenade(s,true)].filter(g=>g.finish)
   for(const mesh of meshes)assert.ok(mesh.finish().every(Number.isFinite))
 }
 console.log('All twelve loadouts passed shooting, damage, team size, sidearm, bolt and reload tests')
